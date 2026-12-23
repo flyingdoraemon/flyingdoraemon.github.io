@@ -1,12 +1,12 @@
 /**
- * 轻量 Web Audio 纪念碑谷风五声音阶风铃合成器（零外部音频依赖，默认静音，点击顶栏开启）
+ * 轻量 Web Audio 音效合成器（零外部资源，默认静音，点击顶栏开启）
+ * 包含：Daily Akari 递进点亮音阶、Sizeable 弹性缩放波普、乌龟彩蛋旋律、Linelight 水晶拨弦与通关和弦
  */
 window.ChimeAudio = (function () {
   let ctx = null;
   let enabled = false;
 
-  // D major pentatonic frequencies (Monument Valley warm crystalline mood)
-  const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0];
+  const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 987.77];
 
   function ensureCtx() {
     if (!ctx && (window.AudioContext || window.webkitAudioContext)) {
@@ -19,7 +19,7 @@ window.ChimeAudio = (function () {
     return ctx;
   }
 
-  function playNote(freq, delay = 0, duration = 0.42, gainPeak = 0.08) {
+  function playNote(freq, delay = 0, duration = 0.36, gainPeak = 0.075, wave = "sine") {
     if (!enabled) return;
     const ac = ensureCtx();
     if (!ac) return;
@@ -27,17 +27,16 @@ window.ChimeAudio = (function () {
     const osc = ac.createOscillator();
     const osc2 = ac.createOscillator();
     const gain = ac.createGain();
+    const g2 = ac.createGain();
 
-    osc.type = "sine";
+    osc.type = wave;
     osc.frequency.setValueAtTime(freq, now);
     osc2.type = "triangle";
     osc2.frequency.setValueAtTime(freq * 2, now);
-
-    const g2 = ac.createGain();
-    g2.gain.setValueAtTime(0.18, now);
+    g2.gain.setValueAtTime(0.16, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -57,26 +56,65 @@ window.ChimeAudio = (function () {
       enabled = !enabled;
       if (enabled) {
         ensureCtx();
-        playNote(SCALE[3], 0, 0.35, 0.07);
-        playNote(SCALE[5], 0.09, 0.45, 0.07);
+        playNote(SCALE[3], 0, 0.32, 0.07);
+        playNote(SCALE[5], 0.08, 0.42, 0.07);
       }
       return enabled;
     },
     tap(step = 3) {
-      playNote(SCALE[Math.abs(step) % SCALE.length], 0, 0.28, 0.06);
+      playNote(SCALE[Math.abs(step) % SCALE.length], 0, 0.24, 0.055);
+    },
+    akariCascade(steps = 3) {
+      const count = Math.min(5, Math.max(1, steps));
+      for (let i = 0; i < count; i++) {
+        playNote(SCALE[2 + i], i * 0.038, 0.24, 0.045);
+      }
+    },
+    akariSmile() {
+      playNote(SCALE[5], 0.05, 0.28, 0.055);
+      playNote(SCALE[7], 0.12, 0.36, 0.06);
+    },
+    sizeablePop(grow = true) {
+      if (!enabled) return;
+      const ac = ensureCtx();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(grow ? 310 : 520, now);
+      osc.frequency.exponentialRampToValueAtTime(grow ? 560 : 280, now + 0.13);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.075, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    },
+    linelightSwitch(stateOn = true) {
+      const a = stateOn ? SCALE[4] : SCALE[5];
+      const b = stateOn ? SCALE[7] : SCALE[3];
+      playNote(a, 0, 0.25, 0.06);
+      playNote(b, 0.06, 0.32, 0.06);
     },
     softError() {
-      playNote(220, 0, 0.18, 0.05);
-      playNote(196, 0.08, 0.22, 0.045);
+      playNote(220, 0, 0.16, 0.05, "triangle");
+      playNote(185, 0.07, 0.2, 0.045, "triangle");
     },
     gem() {
-      playNote(SCALE[4], 0, 0.35, 0.07);
-      playNote(SCALE[6], 0.08, 0.42, 0.075);
-      playNote(SCALE[8], 0.16, 0.55, 0.07);
+      playNote(SCALE[4], 0, 0.32, 0.065);
+      playNote(SCALE[6], 0.075, 0.38, 0.07);
+      playNote(SCALE[8], 0.15, 0.5, 0.07);
+    },
+    turtle() {
+      [3, 5, 6, 8, 9].forEach((idx, i) => {
+        playNote(SCALE[idx], i * 0.07, 0.42, 0.065);
+      });
     },
     unlock() {
       [0, 2, 3, 5, 7, 8].forEach((idx, i) => {
-        playNote(SCALE[idx], i * 0.085, 0.65, 0.075);
+        playNote(SCALE[idx], i * 0.08, 0.62, 0.075);
       });
     },
   };

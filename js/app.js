@@ -1,8 +1,8 @@
 /**
- * 应用主控：读取 profile-data.js 渲染页面、管理三座碑解锁状态与主题/音效切换
+ * 应用主控：读取 profile-data.js 渲染页面、管理三座碑 + 隐藏乌龟彩蛋状态、主题与音效切换
  */
 (function () {
-  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v1";
+  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v2";
   const THEME_KEY = "flyingdoraemon_monument_theme_v1";
   const data = window.PROFILE_DATA;
 
@@ -17,10 +17,11 @@
           akari: Boolean(parsed.akari),
           sizeable: Boolean(parsed.sizeable),
           linelight: Boolean(parsed.linelight),
+          turtle: Boolean(parsed.turtle),
         };
       }
     } catch (_) {}
-    return { akari: false, sizeable: false, linelight: false };
+    return { akari: false, sizeable: false, linelight: false, turtle: false };
   }
 
   function saveUnlocks() {
@@ -35,7 +36,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2800);
   }
 
   function renderHeroAndFooter() {
@@ -78,6 +79,18 @@
     }
   }
 
+  function renderTurtlePanel() {
+    const el = document.getElementById("unlock-turtle");
+    if (!el || !data.turtleEasterEgg) return;
+    el.innerHTML = `
+      <div class="turtle-secret-head">
+        <span class="turtle-secret-tag">${data.turtleEasterEgg.badge}</span>
+        <h4>${data.turtleEasterEgg.title}</h4>
+      </div>
+      <p>${data.turtleEasterEgg.desc}</p>
+    `;
+  }
+
   function renderUnlockedPanel(id) {
     const panel = document.getElementById(`unlock-${id}`);
     if (!panel) return;
@@ -89,7 +102,7 @@
           <span>${data.hobbies.length} 枚兴趣碎片</span>
         </div>
         <div class="unlock-body">
-          <p style="margin: 0 0 1.15rem; color: var(--ink-secondary); font-size: 0.92rem;">${data.hobbiesIntro}</p>
+          <p style="margin: 0 0 1.1rem; color: var(--ink-secondary); font-size: 0.9rem;">${data.hobbiesIntro}</p>
           <div class="cards-grid-3">
             ${data.hobbies
               .map(
@@ -114,7 +127,7 @@
           <span>解谜同好欢迎安利</span>
         </div>
         <div class="unlock-body">
-          <p style="margin: 0 0 1.15rem; color: var(--ink-secondary); font-size: 0.92rem;">${data.gamesIntro}</p>
+          <p style="margin: 0 0 1.1rem; color: var(--ink-secondary); font-size: 0.9rem;">${data.gamesIntro}</p>
           <div class="cards-grid-3">
             ${data.games
               .map(
@@ -186,9 +199,11 @@
   }
 
   function syncUi() {
-    const count = Object.values(unlocked).filter(Boolean).length;
+    const count = ["akari", "sizeable", "linelight"].filter((k) => unlocked[k]).length;
     const progressText = document.getElementById("progressText");
-    if (progressText) progressText.textContent = `${count} / 3`;
+    if (progressText) {
+      progressText.textContent = unlocked.turtle ? `${count} / 3 · 🐢` : `${count} / 3`;
+    }
 
     const quickBtn = document.getElementById("quickUnlockBtn");
     if (quickBtn) {
@@ -216,6 +231,16 @@
         } else {
           panel.hidden = true;
         }
+      }
+    }
+
+    const turtlePanel = document.getElementById("unlock-turtle");
+    if (turtlePanel) {
+      if (unlocked.turtle) {
+        if (!turtlePanel.innerHTML.trim()) renderTurtlePanel();
+        turtlePanel.hidden = false;
+      } else {
+        turtlePanel.hidden = true;
       }
     }
 
@@ -247,6 +272,14 @@
         });
       }, 240);
     }
+  }
+
+  function unlockTurtle() {
+    unlocked.turtle = true;
+    saveUnlocks();
+    renderTurtlePanel();
+    syncUi();
+    showToast("🐢 发现隐藏小乌龟！神秘彩蛋槽已点亮");
   }
 
   function initTheme() {
@@ -289,10 +322,14 @@
     window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked);
 
     window.AkariPuzzle.init(() => unlockMonument("akari"), unlocked.akari);
-    window.SizeablePuzzle.init(() => unlockMonument("sizeable"), unlocked.sizeable);
+    window.SizeablePuzzle.init(
+      () => unlockMonument("sizeable"),
+      unlockTurtle,
+      unlocked.sizeable,
+      unlocked.turtle
+    );
     window.LinelightPuzzle.init(() => unlockMonument("linelight"), unlocked.linelight);
 
-    // Individual skip buttons
     document.getElementById("akariSkip")?.addEventListener("click", () => {
       window.AkariPuzzle.forceSolveVisual();
       unlockMonument("akari");
@@ -306,23 +343,21 @@
       unlockMonument("linelight");
     });
 
-    // Quick unlock all button
     document.getElementById("quickUnlockBtn")?.addEventListener("click", () => {
       window.AkariPuzzle.forceSolveVisual();
       window.SizeablePuzzle.forceSolveVisual();
       window.LinelightPuzzle.forceSolveVisual();
-      unlocked = { akari: true, sizeable: true, linelight: true };
+      unlocked = { ...unlocked, akari: true, sizeable: true, linelight: true };
       saveUnlocks();
       ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
       syncUi();
       window.ChimeAudio.unlock();
-      showToast("✦ 已为你一键展开全部三座碑的内容");
+      showToast("✦ 已为你一键展开全部三座碑的内容（隐藏小乌龟等你亲自转岛找哦 🐢）");
       document.getElementById("monument-1")?.scrollIntoView({ behavior: "smooth" });
     });
 
-    // Reset all progress
     document.getElementById("resetAllBtn")?.addEventListener("click", () => {
-      unlocked = { akari: false, sizeable: false, linelight: false };
+      unlocked = { akari: false, sizeable: false, linelight: false, turtle: false };
       saveUnlocks();
       window.AkariPuzzle.reset();
       window.SizeablePuzzle.reset();
