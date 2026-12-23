@@ -1,8 +1,8 @@
 /**
- * 应用主控：读取 profile-data.js 渲染页面、管理三座碑 + 隐藏乌龟彩蛋状态、主题与音效切换
+ * 应用主控：精简无冗余渲染、管理三座碑 + 月球背面乌龟彩蛋状态、主题与音效切换
  */
 (function () {
-  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v2";
+  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v3";
   const THEME_KEY = "flyingdoraemon_monument_theme_v1";
   const data = window.PROFILE_DATA;
 
@@ -36,33 +36,13 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove("show"), 2800);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
   function renderHeroAndFooter() {
-    const tagEl = document.getElementById("heroTag");
     const subEl = document.getElementById("heroSubtitle");
-    const chipsEl = document.getElementById("heroChips");
-    const bentoEl = document.getElementById("heroBento");
     const footerEl = document.getElementById("footerCard");
-
-    if (tagEl) tagEl.textContent = data.heroTag;
     if (subEl) subEl.textContent = data.heroSubtitle;
-    if (chipsEl) {
-      chipsEl.innerHTML = data.chips.map((c) => `<span class="meta-chip">${c}</span>`).join("");
-    }
-    if (bentoEl) {
-      bentoEl.innerHTML = data.bentoStats
-        .map(
-          (s) => `
-          <div class="bento-stat">
-            <span class="bento-k">${s.k}</span>
-            <span class="bento-v">${s.v}</span>
-            <span class="bento-s">${s.s}</span>
-          </div>`
-        )
-        .join("");
-    }
     if (footerEl) {
       footerEl.innerHTML = `
         <div>
@@ -77,6 +57,22 @@
         </div>
       `;
     }
+  }
+
+  function renderLinkableCard(item) {
+    const inner = `
+      <div class="card-head">
+        <span class="card-icon">${item.icon}</span>
+        <span class="card-tag">${item.tag}</span>
+      </div>
+      <h4>${item.title || item.name}</h4>
+      <p>${item.desc}</p>
+      ${item.url ? `<span class="card-link">查看 ↗</span>` : ""}
+    `;
+    if (item.url) {
+      return `<a class="info-card is-link" href="${item.url}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
+    }
+    return `<article class="info-card">${inner}</article>`;
   }
 
   function renderTurtlePanel() {
@@ -97,65 +93,24 @@
 
     if (id === "akari") {
       panel.innerHTML = `
-        <div class="unlock-banner">
-          <span>✦ 碑 I 已点亮 · ${data.hobbiesUnlockTitle}</span>
-          <span>${data.hobbies.length} 枚兴趣碎片</span>
-        </div>
         <div class="unlock-body">
-          <p style="margin: 0 0 1.1rem; color: var(--ink-secondary); font-size: 0.9rem;">${data.hobbiesIntro}</p>
           <div class="cards-grid-3">
-            ${data.hobbies
-              .map(
-                (h) => `
-              <article class="info-card">
-                <div class="card-head">
-                  <span class="card-icon">${h.icon}</span>
-                  <span class="card-tag">${h.tag}</span>
-                </div>
-                <h4>${h.title}</h4>
-                <p>${h.desc}</p>
-              </article>`
-              )
-              .join("")}
+            ${data.hobbies.map(renderLinkableCard).join("")}
           </div>
         </div>
       `;
     } else if (id === "sizeable") {
       panel.innerHTML = `
-        <div class="unlock-banner">
-          <span>✦ 碑 II 已点亮 · ${data.gamesUnlockTitle}</span>
-          <span>解谜同好欢迎安利</span>
-        </div>
         <div class="unlock-body">
-          <p style="margin: 0 0 1.1rem; color: var(--ink-secondary); font-size: 0.9rem;">${data.gamesIntro}</p>
           <div class="cards-grid-3">
-            ${data.games
-              .map(
-                (g) => `
-              <article class="info-card">
-                <div class="card-head">
-                  <span class="card-icon">${g.icon}</span>
-                  <span class="card-tag">${g.tag}</span>
-                </div>
-                <h4>${g.title}</h4>
-                <p>${g.desc}</p>
-              </article>`
-              )
-              .join("")}
+            ${data.games.map(renderLinkableCard).join("")}
           </div>
         </div>
       `;
     } else if (id === "linelight") {
       panel.innerHTML = `
-        <div class="unlock-banner">
-          <span>✦ 碑 III 已点亮 · ${data.expUnlockTitle}</span>
-          <span>9本9硕 · GitHub 精选</span>
-        </div>
         <div class="unlock-body">
-          <div class="sub-heading">
-            个人经历
-            <span>简洁时间线</span>
-          </div>
+          <div class="sub-heading">个人经历</div>
           <div class="timeline">
             ${data.timeline
               .map(
@@ -169,29 +124,9 @@
               .join("")}
           </div>
 
-          <div class="sub-heading">
-            GitHub 精选仓库 &amp; 近期折腾
-            <span>公开仓库可直达 · 实验项目标明 Private Lab</span>
-          </div>
-          <div class="cards-grid-2">
-            ${data.projects
-              .map(
-                (p) => `
-              <article class="info-card">
-                <div class="card-head">
-                  <span class="card-icon">${p.icon}</span>
-                  <span class="card-tag ${p.isPrivate ? "is-private" : ""}">${p.visibility}</span>
-                </div>
-                <h4>${p.name}</h4>
-                <p>${p.desc}</p>
-                ${
-                  p.url
-                    ? `<a class="card-link" href="${p.url}" target="_blank" rel="noopener noreferrer">在 GitHub 查看仓库 ↗</a>`
-                    : `<span class="card-link" style="color: var(--ink-muted); cursor: default;">个人实验室项目（欢迎私聊交流）</span>`
-                }
-              </article>`
-              )
-              .join("")}
+          <div class="sub-heading">GitHub 公开项目</div>
+          <div class="cards-grid-3">
+            ${data.projects.map(renderLinkableCard).join("")}
           </div>
         </div>
       `;
@@ -207,8 +142,7 @@
 
     const quickBtn = document.getElementById("quickUnlockBtn");
     if (quickBtn) {
-      quickBtn.innerHTML =
-        count === 3 ? "<span>✦ 全部内容已解锁</span>" : "<span>速览模式 · 一键解锁全部</span>";
+      quickBtn.innerHTML = count === 3 ? "<span>✦ 已全部展开</span>" : "<span>全部直接展开</span>";
     }
 
     for (const id of ["akari", "sizeable", "linelight"]) {
@@ -219,7 +153,7 @@
       const dot = document.querySelector(`[data-dot="${id}"]`);
 
       if (badge) {
-        badge.textContent = isLit ? "✦ 已点亮" : "未点亮";
+        badge.textContent = isLit ? "✦ 已解锁" : "未解锁";
         badge.classList.toggle("unlocked", isLit);
       }
       if (pav) pav.classList.toggle("solved", isLit);
@@ -257,9 +191,9 @@
     if (!silent) {
       window.ChimeAudio.unlock();
       const labels = {
-        akari: "✦ 碑 I 点亮！「兴趣爱好与日常玩具」已解锁",
-        sizeable: "✦ 碑 II 点亮！「私藏解谜游戏」已解锁",
-        linelight: "✦ 碑 III 点亮！「个人经历与 GitHub 项目」已解锁",
+        akari: "✦ 碑 I 已解锁",
+        sizeable: "✦ 碑 II 已解锁",
+        linelight: "✦ 碑 III 已解锁",
       };
       showToast(labels[id]);
     }
@@ -270,7 +204,7 @@
           behavior: "smooth",
           block: "nearest",
         });
-      }, 240);
+      }, 220);
     }
   }
 
@@ -279,7 +213,7 @@
     saveUnlocks();
     renderTurtlePanel();
     syncUi();
-    showToast("🐢 发现隐藏小乌龟！神秘彩蛋槽已点亮");
+    showToast("🐢 在月球背面找到了隐藏小乌龟！");
   }
 
   function initTheme() {
@@ -310,7 +244,7 @@
     btn?.addEventListener("click", () => {
       const on = window.ChimeAudio.toggle();
       if (icon) icon.textContent = on ? "🔊" : "🔇";
-      showToast(on ? "风铃音效已开启 🎵" : "已静音");
+      showToast(on ? "音效已开启" : "已静音");
     });
   }
 
@@ -352,7 +286,7 @@
       ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
       syncUi();
       window.ChimeAudio.unlock();
-      showToast("✦ 已为你一键展开全部三座碑的内容（隐藏小乌龟等你亲自转岛找哦 🐢）");
+      showToast("✦ 已展开全部三座碑的内容");
       document.getElementById("monument-1")?.scrollIntoView({ behavior: "smooth" });
     });
 
@@ -363,7 +297,7 @@
       window.SizeablePuzzle.reset();
       window.LinelightPuzzle.reset();
       syncUi();
-      showToast("已重置全部解锁进度，重新开始解谜吧 🧩");
+      showToast("已重置全部进度");
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 

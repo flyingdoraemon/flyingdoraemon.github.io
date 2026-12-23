@@ -3,16 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>flyingdoraemon · 碑谷花园 | 解谜个人主页</title>
+  <title>flyingdoraemon · 碑谷花园</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpolygon points='14,2 25,8.5 14,15 3,8.5' fill='%23fbf6ee' stroke='%23242630' stroke-width='1.2'/%3E%3Cpolygon points='3,8.5 14,15 14,26 3,19.5' fill='%23df9686' stroke='%23242630' stroke-width='1.2'/%3E%3Cpolygon points='25,8.5 14,15 14,26 25,19.5' fill='%236c9ea4' stroke='%23242630' stroke-width='1.2'/%3E%3C/svg%3E" />
-  <meta name="description" content="解开三座小碑，认识一个喜欢解谜、密码学与 AI Agent 的开发者。Monument Valley 风格交互式个人主页。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <!-- Top Floating Navigation -->
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#top" aria-label="返回顶部">
@@ -25,31 +23,23 @@
           </svg>
         </span>
         <span class="brand-name">flyingdoraemon</span>
-        <span class="brand-sep">/</span>
-        <span class="brand-sub">MONUMENT GARDEN</span>
       </a>
 
       <nav class="topbar-nav" aria-label="页面导航">
-        <a href="#monument-1" class="nav-link" data-nav-id="akari">
-          <span class="nav-dot" data-dot="akari"></span>碑 I · 兴趣
-        </a>
-        <a href="#monument-2" class="nav-link" data-nav-id="sizeable">
-          <span class="nav-dot" data-dot="sizeable"></span>碑 II · 解谜
-        </a>
-        <a href="#monument-3" class="nav-link" data-nav-id="linelight">
-          <span class="nav-dot" data-dot="linelight"></span>碑 III · 经历
-        </a>
+        <a href="#monument-1" class="nav-link"><span class="nav-dot" data-dot="akari"></span>碑 I · 兴趣</a>
+        <a href="#monument-2" class="nav-link"><span class="nav-dot" data-dot="sizeable"></span>碑 II · 解谜</a>
+        <a href="#monument-3" class="nav-link"><span class="nav-dot" data-dot="linelight"></span>碑 III · 经历</a>
       </nav>
 
       <div class="topbar-actions">
-        <div class="progress-pill" id="progressPill" title="已点亮的碑文进度">
+        <div class="progress-pill" id="progressPill" title="解锁进度">
           <span class="pill-gem">✦</span>
           <span id="progressText">0 / 3</span>
         </div>
-        <button class="icon-btn" id="soundToggle" type="button" aria-label="切换风铃音效" title="开启/关闭风铃音效">
+        <button class="icon-btn" id="soundToggle" type="button" aria-label="切换音效" title="开启/关闭音效">
           <span id="soundIcon">🔇</span>
         </button>
-        <button class="icon-btn" id="themeToggle" type="button" aria-label="切换晨曦/暮色主题" title="切换晨曦 / 暮色主题">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="切换明暗主题" title="切换浅色 / 深色主题">
           <span id="themeIcon">☾</span>
         </button>
       </div>
@@ -57,68 +47,54 @@
   </header>
 
   <main id="top">
-    <!-- Hero Section -->
+    <!-- Minimalist Hero: Zero repeated bios/tags/boxes -->
     <section class="hero">
       <div class="hero-grid">
         <div class="hero-copy">
           <div class="eyebrow">
             <span class="eyebrow-dot"></span>
-            <span id="heroTag">FLYINGDORAEMON · MONUMENT GARDEN</span>
+            <span>FLYINGDORAEMON · MONUMENT GARDEN</span>
           </div>
-          <h1 class="hero-title" id="heroTitle">
-            解开三座小碑，<br />认识一个<span class="title-accent">爱折腾</span>的人<span class="title-dot">。</span>
+          <h1 class="hero-title">
+            解开三座小碑，<br />认识一个<span class="title-accent">爱解谜</span>的人<span class="title-dot">。</span>
           </h1>
           <p class="hero-desc" id="heroSubtitle"></p>
 
-          <div class="hero-meta-chips" id="heroChips"></div>
-
           <div class="hero-cta">
             <a class="btn btn-primary" href="#monument-1">
-              <span>开始漫游解谜</span>
+              <span>开始解谜</span>
               <span aria-hidden="true">↓</span>
             </a>
             <button class="btn btn-ghost" id="quickUnlockBtn" type="button">
-              <span>速览模式 · 一键解锁全部</span>
+              <span>全部直接展开</span>
             </button>
           </div>
-
-          <p class="hero-footnote">
-            <span class="footnote-badge">提示</span>
-            三道谜题分别致敬 Daily Akari、Sizeable 与 Linelight（浮岛背面还藏了一只小乌龟 🐢），随时可跳过速览。
-          </p>
         </div>
 
         <div class="hero-stage-wrap">
           <div class="hero-stage" id="heroSanctuary" aria-label="纪念碑谷风格等距浮岛互动预览"></div>
           <div class="stage-caption">
-            <span>点击岛上三座光碑可直接跳转</span>
-            <span id="stageStatusLabel">等待点亮第 1 座碑…</span>
+            <span>点击岛上光碑可跳转</span>
+            <span id="stageStatusLabel">0 / 3</span>
           </div>
         </div>
       </div>
-
-      <div class="hero-bento" id="heroBento"></div>
     </section>
 
-    <!-- Monument I: Compact Daily Akari Canvas -> Hobbies -->
+    <!-- Monument I: Akari -> Hobbies -->
     <section class="monument-section" id="monument-1" data-monument="akari">
       <div class="section-header">
         <div class="section-kicker">
           <span class="kicker-num">MONUMENT 01</span>
-          <span class="kicker-type">纸笔谜题 · DAILY AKARI 风格</span>
-          <span class="status-badge" id="badge-akari">未点亮</span>
+          <span class="kicker-type">纸笔谜题 · AKARI</span>
+          <span class="status-badge" id="badge-akari">未解锁</span>
         </div>
-        <h2 class="section-title">点亮庭院里的光灯，解锁「兴趣爱好与日常玩具」</h2>
-        <p class="section-rule">
-          左键放灯、右键插 <code>×</code>。灯光沿十字延伸至石柱停止，照亮全盘且数字方块全部露出笑脸即通关。
-        </p>
       </div>
 
       <div class="pavilion-card pavilion-compact" id="pavilion-akari">
         <div class="puzzle-toolbar">
           <div class="toolbar-left">
-            <span class="metric-chip" id="akariProgress">0 / 19 格已照亮</span>
-            <button class="tool-btn" id="akariMarkMode" type="button">💡 放灯</button>
+            <span class="metric-chip" id="akariProgress">0/19</span>
           </div>
           <div class="toolbar-right">
             <button class="tool-btn" id="akariHint" type="button">提示</button>
@@ -128,17 +104,17 @@
         </div>
 
         <div class="akari-stage-compact">
-          <div class="akari-canvas-shell">
-            <canvas id="akariCanvas" width="248" height="248" aria-label="5乘5 Daily Akari 纸笔谜题画布"></canvas>
+          <div class="akari-canvas-shell" id="akariShell">
+            <canvas id="akariCanvas" width="248" height="248" aria-label="5乘5 Akari 纸笔谜题"></canvas>
           </div>
           <div class="akari-side-compact">
-            <div class="akari-rules-mini">
-              <span><strong>规则：</strong></span>
-              <span>① 光束遇深色方块停止，灯与灯不可互相直射</span>
-              <span>② 方块上的数字代表上下左右紧邻的灯数，满足后变成笑脸 ☺</span>
-              <span>③ 右键（或切 <code>×</code> 模式）可标记确定不放灯的格子</span>
-            </div>
-            <p class="akari-tip-inline" id="akariTip">小提示：先看左上角的「2」和正中央被围住的那一格。</p>
+            <p class="akari-rules-lead">在空格中放灯，使所有非黑格都被照亮：</p>
+            <ol class="akari-rules-list">
+              <li>灯照亮所在格，以及上下左右直线方向上直至黑格之前的所有格子。</li>
+              <li>任意两盏灯不能互相照亮。</li>
+              <li>黑格中的数字表示其上下左右相邻格中的灯数。</li>
+            </ol>
+            <p class="akari-tip-inline" id="akariTip" hidden></p>
           </div>
         </div>
       </div>
@@ -146,27 +122,21 @@
       <div class="unlock-panel" id="unlock-akari" hidden></div>
     </section>
 
-    <!-- Monument II: Real 3D Rotatable Sizeable Diorama (Three.js) -> Favorite Puzzle Games + Turtle Easter Egg -->
+    <!-- Monument II: 3D Rotatable Sizeable -> Favorite Puzzle Games + Moon-Back Turtle -->
     <section class="monument-section" id="monument-2" data-monument="sizeable">
       <div class="section-header">
         <div class="section-kicker">
           <span class="kicker-num">MONUMENT 02</span>
-          <span class="kicker-type">3D 微缩浮岛 · SIZEABLE 经典潮汐与绿洲关卡</span>
-          <span class="status-badge" id="badge-sizeable">未点亮</span>
+          <span class="kicker-type">3D 微缩浮岛 · SIZEABLE</span>
+          <span class="status-badge" id="badge-sizeable">未解锁</span>
         </div>
-        <h2 class="section-title">旋转并缩放 3D 浮岛万物，找齐 3 根光柱解锁「私藏解谜游戏」</h2>
-        <p class="section-rule">
-          <strong>拖拽空白处 360° 旋转浮岛</strong>；点击 <strong>月亮、海贝、棕榈树、浮云或沉船</strong> 后用 <strong>滚轮 / 下方按钮缩放</strong>，
-          触发退潮、开贝、蒸云吹沙等连锁，点收 3 根发光石柱（据说岛屿隐蔽处还藏着一只小乌龟 🐢）。
-        </p>
       </div>
 
       <div class="pavilion-card" id="pavilion-sizeable">
         <div class="puzzle-toolbar">
           <div class="toolbar-left">
-            <span class="metric-chip" id="sizeablePillarCount">🏛️ 光柱 0 / 3</span>
-            <span class="metric-chip chip-turtle" id="sizeableTurtleBadge" title="旋转浮岛仔细找找看！">🐢 0 / 1</span>
-            <span class="metric-hint" id="sizeableFeedback">拖拽旋转视角，点击物件后用滚轮或下方按钮缩放</span>
+            <span class="metric-chip" id="sizeablePillarCount">🏛️ 0/3</span>
+            <span class="metric-chip chip-turtle" id="sizeableTurtleBadge">🐢 0/1</span>
           </div>
           <div class="toolbar-right">
             <button class="tool-btn" id="sizeableHint" type="button">提示</button>
@@ -178,67 +148,45 @@
         <div class="sizeable-stage">
           <div class="sizeable-3d-wrap" id="sizeable3DWrap">
             <canvas id="sizeableCanvas" aria-label="Sizeable 风格 3D 可旋转微缩浮岛"></canvas>
+            <div class="sizeable-hover-pill" id="sizeableHoverPill" hidden></div>
             <div class="orbit-overlay">
               <button class="orbit-btn" id="orbitLeft" type="button" title="向左旋转视角">⟲</button>
-              <span class="orbit-hint">拖拽旋转 · 滚轮缩放选中物件</span>
+              <span class="orbit-hint">拖拽旋转 · 光标悬停物体滚轮直接缩放</span>
               <button class="orbit-btn" id="orbitRight" type="button" title="向右旋转视角">⟳</button>
             </div>
           </div>
-
-          <div class="sizeable-hud" id="sizeableHud">
-            <div class="sizeable-object-pills" id="sizeablePills" role="tablist" aria-label="可缩放场景物件"></div>
-            <div class="sizeable-scale-controls">
-              <button class="scale-btn" id="sizeableShrink" type="button">− 缩小</button>
-              <div class="scale-readout">
-                <span class="scale-name" id="sizeableSelectedName">🌙 月亮</span>
-                <div class="scale-dots" id="sizeableScaleDots" aria-hidden="true">
-                  <span data-lvl="0">S</span>
-                  <span data-lvl="1">M</span>
-                  <span data-lvl="2">L</span>
-                </div>
-              </div>
-              <button class="scale-btn" id="sizeableGrow" type="button">+ 放大</button>
-            </div>
-          </div>
+          <p class="sizeable-hint-line" id="sizeableHintLine" hidden></p>
         </div>
       </div>
 
-      <!-- Secret Turtle Easter Egg Card -->
       <div class="turtle-secret-panel" id="unlock-turtle" hidden></div>
-
       <div class="unlock-panel" id="unlock-sizeable" hidden></div>
     </section>
 
-    <!-- Monument III: Authentic Linelight Ribbon + Enemy-as-Ally Puzzle -> Bio & GitHub -->
+    <!-- Monument III: Theme-Matched Linelight -> Bio & Public GitHub -->
     <section class="monument-section" id="monument-3" data-monument="linelight">
       <div class="section-header">
         <div class="section-kicker">
           <span class="kicker-num">MONUMENT 03</span>
-          <span class="kicker-type">光轨回廊 · LINELIGHT 极简协作解谜</span>
-          <span class="status-badge" id="badge-linelight">未点亮</span>
+          <span class="kicker-type">光轨回廊 · LINELIGHT</span>
+          <span class="status-badge" id="badge-linelight">未解锁</span>
         </div>
-        <h2 class="section-title">观察电路与光段，解开机关解锁「个人经历与 GitHub 项目」</h2>
-        <p class="section-rule">
-          使用 <strong>方向键 / WASD</strong> 或 <strong>直接点击 / 拖曳画布</strong> 引导白色光带。
-          画面中没有文字说明——试着踩一下 <strong>蓝色圆环开关</strong> 和 <strong>下方琥珀色感应区</strong>，看看红色光段能不能帮你的忙？
-        </p>
       </div>
 
-      <div class="pavilion-card pavilion-dark" id="pavilion-linelight">
-        <div class="puzzle-toolbar toolbar-dark">
+      <div class="pavilion-card" id="pavilion-linelight">
+        <div class="puzzle-toolbar">
           <div class="toolbar-left">
-            <span class="metric-chip chip-dark" id="linelightStatusChip">● 观察光轨与颜色对应关系</span>
-            <span class="metric-hint hint-dark" id="linelightFeedback">方向键 / WASD 或直接点击拖曳轨道</span>
+            <span class="metric-hint" id="linelightFeedback">方向键 / WASD 或直接点击拖曳轨道</span>
           </div>
           <div class="toolbar-right">
-            <button class="tool-btn tool-btn-dark" id="linelightHint" type="button">提示</button>
-            <button class="tool-btn tool-btn-dark" id="linelightReset" type="button">重置</button>
-            <button class="tool-btn tool-btn-dark tool-btn-subtle" id="linelightSkip" type="button">跳过 →</button>
+            <button class="tool-btn" id="linelightHint" type="button">提示</button>
+            <button class="tool-btn" id="linelightReset" type="button">重置</button>
+            <button class="tool-btn tool-btn-subtle" id="linelightSkip" type="button">跳过 →</button>
           </div>
         </div>
 
         <div class="linelight-stage">
-          <canvas id="linelightCanvas" width="760" height="320" tabindex="0" aria-label="Linelight 风格极简光轨解谜画布"></canvas>
+          <canvas id="linelightCanvas" width="760" height="320" tabindex="0" aria-label="Linelight 风格极简光轨解谜"></canvas>
           <div class="linelight-dpad" aria-label="触屏方向控制">
             <button class="dpad-btn" data-dir="up" type="button" aria-label="向上">↑</button>
             <div class="dpad-row">
@@ -253,13 +201,12 @@
       <div class="unlock-panel" id="unlock-linelight" hidden></div>
     </section>
 
-    <!-- Footer / Contact Card -->
     <footer class="site-footer" id="contact">
       <div class="footer-card" id="footerCard"></div>
       <div class="footer-bottom">
-        <span>© 2026 flyingdoraemon · Built with Monument Valley &amp; puzzle love</span>
+        <span>© 2026 flyingdoraemon</span>
         <div class="footer-bottom-actions">
-          <button class="text-btn" id="resetAllBtn" type="button">重置全部解锁进度</button>
+          <button class="text-btn" id="resetAllBtn" type="button">重置进度</button>
           <a class="text-btn" href="#top">回到顶部 ↑</a>
         </div>
       </div>
