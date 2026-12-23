@@ -1,8 +1,8 @@
 /**
- * 应用主控：精简无冗余渲染、管理三座碑 + 月球背面乌龟彩蛋状态、主题与音效切换
+ * 应用主控：渲染三座碑解锁档案（Puzzle Hunt & CTF / 游戏清单 / 个人经历与公开项目）+ 乌龟彩蛋
  */
 (function () {
-  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v3";
+  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v4";
   const THEME_KEY = "flyingdoraemon_monument_theme_v1";
   const data = window.PROFILE_DATA;
 
@@ -53,13 +53,34 @@
           <a class="btn btn-primary" href="${data.contact.githubUrl}" target="_blank" rel="noopener noreferrer">
             GitHub @${data.handle} ↗
           </a>
-          <span class="btn btn-ghost" style="cursor: default;">💬 ${data.contact.wechatDisplay}</span>
+          <a class="btn btn-ghost" href="${data.contact.wechatQrUrl}" target="_blank" rel="noopener noreferrer">
+            微信二维码 ↗
+          </a>
         </div>
       `;
     }
   }
 
   function renderLinkableCard(item) {
+    const extra = item.extraLink
+      ? `<a class="card-sublink" href="${item.extraLink.url}" target="_blank" rel="noopener noreferrer">${item.extraLink.label} ↗</a>`
+      : "";
+    if (item.extraLink) {
+      return `
+        <article class="info-card">
+          <div class="card-head">
+            <span class="card-icon">${item.icon}</span>
+            <span class="card-tag">${item.tag}</span>
+          </div>
+          <h4>${item.title || item.name}</h4>
+          <p>${item.desc}</p>
+          <div class="card-link-row">
+            <a class="card-link" href="${item.url}" target="_blank" rel="noopener noreferrer">题库 / 官网 ↗</a>
+            ${extra}
+          </div>
+        </article>
+      `;
+    }
     const inner = `
       <div class="card-head">
         <span class="card-icon">${item.icon}</span>
@@ -94,16 +115,41 @@
     if (id === "akari") {
       panel.innerHTML = `
         <div class="unlock-body">
-          <div class="cards-grid-3">
-            ${data.hobbies.map(renderLinkableCard).join("")}
-          </div>
+          ${data.competitions
+            .map(
+              (sec, idx) => `
+            <div class="sub-heading" style="${idx > 0 ? "margin-top: 1.2rem;" : ""}">${sec.group}</div>
+            <div class="cards-grid-${sec.items.length === 2 ? "2" : "2"}">
+              ${sec.items.map(renderLinkableCard).join("")}
+            </div>`
+            )
+            .join("")}
         </div>
       `;
     } else if (id === "sizeable") {
       panel.innerHTML = `
         <div class="unlock-body">
-          <div class="cards-grid-3">
-            ${data.games.map(renderLinkableCard).join("")}
+          <div class="game-groups">
+            ${data.gameCategories
+              .map(
+                (cat) => `
+              <div class="game-group">
+                <div class="game-group-head">
+                  <span>${cat.icon}</span>
+                  <span>${cat.group}</span>
+                </div>
+                <div class="game-pill-list">
+                  ${cat.items
+                    .map((g) =>
+                      g.url
+                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${g.name} ↗</a>`
+                        : `<span class="game-pill">${g.name}</span>`
+                    )
+                    .join("")}
+                </div>
+              </div>`
+              )
+              .join("")}
           </div>
         </div>
       `;
@@ -190,20 +236,13 @@
 
     if (!silent) {
       window.ChimeAudio.unlock();
-      const labels = {
-        akari: "✦ 碑 I 已解锁",
-        sizeable: "✦ 碑 II 已解锁",
-        linelight: "✦ 碑 III 已解锁",
-      };
+      const labels = { akari: "✦ 碑 I 已解锁", sizeable: "✦ 碑 II 已解锁", linelight: "✦ 碑 III 已解锁" };
       showToast(labels[id]);
     }
 
     if (scrollToPanel && !wasLit) {
       setTimeout(() => {
-        document.getElementById(`unlock-${id}`)?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-        });
+        document.getElementById(`unlock-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }, 220);
     }
   }
@@ -254,7 +293,6 @@
     initSound();
 
     window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked);
-
     window.AkariPuzzle.init(() => unlockMonument("akari"), unlocked.akari);
     window.SizeablePuzzle.init(
       () => unlockMonument("sizeable"),
@@ -294,7 +332,7 @@
       unlocked = { akari: false, sizeable: false, linelight: false, turtle: false };
       saveUnlocks();
       window.AkariPuzzle.reset();
-      window.SizeablePuzzle.reset();
+      window.SizeablePuzzle.reset(true);
       window.LinelightPuzzle.reset();
       syncUi();
       showToast("已重置全部进度");

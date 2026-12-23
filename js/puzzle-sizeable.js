@@ -46,6 +46,7 @@ window.SizeablePuzzle = (function () {
   let chestRevealed = false;
   let pillarsFound = { p1: false, p2: false, p3: false };
   let turtleFound = false;
+  let turtleVanishT = 0; // 0 = intact, 0..1 vanishing pop, 1 = gone
   let solved = false;
   let onSolveCb = null;
   let onTurtleCb = null;
@@ -569,8 +570,8 @@ window.SizeablePuzzle = (function () {
     sail.position.set(0.12, 1.0, 0); sail.rotation.y = 0.22; sail.castShadow = true;
     boatVisual.add(sail);
 
-    boatGroup.position.set(1.35, -0.21, 1.42);
-    boatGroup.rotation.y = -0.52;
+    boatGroup.position.set(1.35, -0.22, 1.42);
+    boatGroup.rotation.set(0.08, -0.52, 0.16);
     boatGroup.add(boatVisual);
     tagInteractive(boatGroup, "boat");
     scene.add(boatGroup);
@@ -710,14 +711,12 @@ window.SizeablePuzzle = (function () {
   }
 
   function collectTurtle() {
+    if (turtleFound) return;
+    turtleFound = true;
+    turtleVanishT = 0.01; // trigger authentic Sizeable pop-and-disappear animation!
     const worldPos = new T.Vector3();
     turtleGroup.getWorldPosition(worldPos);
-    spawnBurst(worldPos, 0x6ce3a5, 16, 1.9);
-    if (turtleFound) {
-      window.ChimeAudio.tap(7);
-      return;
-    }
-    turtleFound = true;
+    spawnBurst(worldPos, 0x6ce3a5, 18, 2.0);
     window.ChimeAudio.turtle();
     syncCounters();
     if (onTurtleCb) onTurtleCb();
@@ -764,7 +763,8 @@ window.SizeablePuzzle = (function () {
         const p = pillarObjs[ud.pillarId];
         if (p && p.group.visible && !pillarsFound[ud.pillarId]) return { type: "pillar", id: ud.pillarId };
       } else if (ud.pickType === "turtle") {
-        return { type: "turtle" };
+        if (!turtleFound && turtleGroup.visible) return { type: "turtle" };
+        continue;
       } else if (ud.pickType === "object") {
         if (ud.objId === "cloud" && !isCloudSpawned()) continue;
         if (ud.objId === "chest" && !isChestActive()) continue;
@@ -805,10 +805,21 @@ window.SizeablePuzzle = (function () {
       } else if (id === "chest") {
         entry.group.visible = entry.curScale > 0.025;
       } else if (id === "boat") {
-        // When shrunk at low tide, mini boat neatly shifts aside from the popped-out chest!
+        // Sunken shipwreck rests tilted on the seabed (NOT floating on water!); shifts aside when shrunk at low tide
         const targetX = isChestActive() && sizes.boat === 0 ? 2.15 : 1.35;
         entry.group.position.x += (targetX - entry.group.position.x) * Math.min(1, dt * 6);
-        entry.group.position.y = -0.21 + (isLowTide() ? 0 : Math.sin(time * 2.2) * 0.05 + 0.14);
+        entry.group.position.y = -0.22;
+      }
+    }
+
+    // Vanishing turtle pop-out animation (authentic Sizeable: disappears once clicked!)
+    if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
+      turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
+      const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
+      turtleGroup.scale.setScalar(s);
+      turtleGroup.rotation.z += dt * 10;
+      if (turtleVanishT >= 1) {
+        turtleGroup.visible = false;
       }
     }
 
@@ -987,11 +998,18 @@ window.SizeablePuzzle = (function () {
     window.ChimeAudio.tap(5);
   }
 
-  function reset() {
+  function reset(alsoResetTurtle = false) {
     sizes = { moon: 2, clam: 0, palm: 2, cloud: 0, boat: 2, chest: 0 };
     chestRevealed = false;
     pillarsFound = { p1: false, p2: false, p3: false };
     solved = false;
+    if (alsoResetTurtle && turtleGroup) {
+      turtleFound = false;
+      turtleVanishT = 0;
+      turtleGroup.visible = true;
+      turtleGroup.scale.setScalar(1);
+      turtleGroup.rotation.set(-Math.PI / 2, 0.2, 0.48);
+    }
     for (const p of Object.values(pillarObjs)) {
       p.flying = false;
       p.flyT = 0;
@@ -1036,6 +1054,10 @@ window.SizeablePuzzle = (function () {
       renderer.toneMappingExposure = 1.05;
 
       buildScene();
+      if (turtleFound && turtleGroup) {
+        turtleVanishT = 1;
+        turtleGroup.visible = false;
+      }
       resizeRenderer();
       window.addEventListener("resize", resizeRenderer);
 

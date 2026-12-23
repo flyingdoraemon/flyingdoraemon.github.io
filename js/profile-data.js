@@ -1,43 +1,123 @@
 /**
- * 个人主页内容配置文件 — 精简去重版，所有文案/链接均可直接在此调整。
- * hobbies / games 的 url 填上链接后卡片会自动变成可点击外链。
+ * 个人主页内容配置文件 — 所有文案与链接集中在此维护。
  */
 window.PROFILE_DATA = {
   handle: "flyingdoraemon",
-  heroSubtitle: "「解谜可以很简单，但要好玩。」三座小碑背后分别藏着我的兴趣、私藏解谜游戏和个人经历。",
+  heroSubtitle: "「解谜可以很简单，但要好玩。」",
 
-  /* 碑 I · Akari 解锁：兴趣爱好（精简卡片，预留 url 字段方便后续挂链接） */
-  hobbies: [
-    { icon: "🧩", tag: "Puzzle", title: "纸笔逻辑 & 解谜游戏", desc: "偏爱规则简洁、推导流畅的小巧谜题。", url: "" },
-    { icon: "♟️", tag: "Game", title: "明日方舟", desc: "基建排班爱好者。", url: "https://github.com/flyingdoraemon/MaaBaseOptimizer" },
-    { icon: "🎵", tag: "Rhythm", title: "Arcaea 音游", desc: "偶尔顺手做点同人小玩具。", url: "" },
-    { icon: "🤖", tag: "AI", title: "AI Coding & Skills", desc: "折腾顺手的日常开发工具链。", url: "https://github.com/flyingdoraemon/research-coding-skills" },
-    { icon: "🔐", tag: "Crypto", title: "密码学 & 底层系统", desc: "喜欢看协议设计和扎实的基础系统。", url: "https://github.com/flyingdoraemon/IBEET-LBA" },
-    { icon: "☕", tag: "Life", title: "约饭 & Coffee Chat", desc: "欢迎线上线下随便聊聊。", url: "" },
+  /* 碑 I · Akari 解锁：Puzzle Hunt & CTF 赛事与题库存档 */
+  competitions: [
+    {
+      group: "Puzzle Hunt",
+      items: [
+        {
+          icon: "🌌",
+          tag: "2025",
+          title: "CCBC 16",
+          desc: "密码菌古典密码解谜寻宝 · 存档题库",
+          url: "https://ccbc16.cipherpuzzles.com/",
+        },
+        {
+          icon: "🧭",
+          tag: "2026",
+          title: "CCBC 17",
+          desc: "密码菌年度 Puzzle Hunt · 开放浏览 / 历届总存档",
+          url: "https://ccbc17.cipherpuzzles.com/",
+          extraLink: { label: "总存档", url: "https://archive.cipherpuzzles.com/" },
+        },
+        {
+          icon: "🪐",
+          tag: "2025",
+          title: "Galactic Puzzle Hunt 2025",
+          desc: "GPH 2025 官方题库存档",
+          url: "https://2025.galacticpuzzlehunt.com/archive",
+        },
+        {
+          icon: "⏳",
+          tag: "2025",
+          title: "USTC Puzzle Hunt（US-TC）",
+          desc: "中科大推理协会线上解谜寻宝 · 官网 / Wiki",
+          url: "https://us-tc.top/",
+          extraLink: { label: "Puzzles Wiki", url: "https://www.puzzles.wiki/wiki/Unity_Sanity_-_Treasure_Chase" },
+        },
+      ],
+    },
+    {
+      group: "CTF",
+      items: [
+        {
+          icon: "🚩",
+          tag: "2024",
+          title: "GeekGame 2024 · 京华杯",
+          desc: "第 4 届 PKU GeekGame / THUCTF · 题面与官方/选手题解存档",
+          url: "https://github.com/PKU-GeekGame/geekgame-4th",
+        },
+        {
+          icon: "🚩",
+          tag: "2025",
+          title: "GeekGame 2025 · 京华杯",
+          desc: "第 5 届 PKU GeekGame / THUCTF · 题面与官方/选手题解存档",
+          url: "https://github.com/PKU-GeekGame/geekgame-5th",
+        },
+      ],
+    },
   ],
 
-  /* 碑 II · Sizeable 解锁：私藏解谜游戏（可继续调整或加 Steam/主页链接） */
-  games: [
-    { icon: "🖼️", tag: "视觉错位", title: "Gorogoa（画中世界）", desc: "四格手绘插画拖拽叠合，把「发现」做得极其干净。", url: "" },
-    { icon: "🏛️", tag: "空间叙事", title: "Monument Valley（纪念碑谷）", desc: "不可能建筑与温柔的几何美学。", url: "" },
-    { icon: "✨", tag: "极简机制", title: "Linelight", desc: "一根发光的线、零文字教程，却有源源不断的巧思。", url: "" },
-    { icon: "🏝️", tag: "3D 微缩", title: "Sizeable", desc: "旋转浮岛、缩放万物触发连锁，每关还藏着一只小乌龟。", url: "" },
-    { icon: "🤝", tag: "双人协作", title: "ibb & obb", desc: "重力倒置的双人配合，折返托举的设计令人拍案。", url: "" },
+  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（像素 / 解谜 / 音游） */
+  gameCategories: [
+    {
+      group: "像素 · 四幻神",
+      icon: "🧱",
+      items: [
+        { name: "Minecraft (MC)", url: "" },
+        { name: "Terraria (泰拉瑞亚)", url: "" },
+        { name: "Don't Starve (饥荒)", url: "" },
+        { name: "Stardew Valley (星露谷物语)", url: "" },
+      ],
+    },
+    {
+      group: "解谜",
+      icon: "🧩",
+      items: [
+        { name: "Rusty Lake（锈湖全系列）", url: "" },
+        { name: "Gorogoa（画中世界）", url: "" },
+        { name: "Monument Valley（纪念碑谷）", url: "" },
+        { name: "Linelight", url: "" },
+        { name: "Sizeable", url: "" },
+        { name: "ibb & obb", url: "" },
+        { name: "Öoo", url: "" },
+        { name: "纸笔解谜（Akari / Nonogram）", url: "" },
+      ],
+    },
+    {
+      group: "音游",
+      icon: "🎵",
+      items: [
+        { name: "Arcaea", url: "" },
+        { name: "Deemo", url: "" },
+        { name: "Cytus", url: "" },
+        { name: "Phigros", url: "" },
+        { name: "Muse Dash", url: "" },
+        { name: "Project SEKAI (PJSK)", url: "" },
+        { name: "maimai（舞萌 DX）", url: "" },
+        { name: "太鼓达人", url: "" },
+      ],
+    },
   ],
 
   /* 碑 II 隐藏彩蛋 · 月球背面小乌龟 🐢 */
   turtleEasterEgg: {
     badge: "SECRET · 🐢",
     title: "你在月球背面找到了隐藏小乌龟！",
-    desc: "致敬 Sizeable 海滩关藏在月球背面的小乌龟——彩蛋内容待设计，敬请期待。",
+    desc: "致敬 Sizeable 海滩关藏在月球背面的小乌龟——彩蛋内容待后续设计。",
   },
 
   /* 碑 III · Linelight 解锁：个人经历 & 公开 GitHub 仓库 */
   timeline: [
     {
       period: "教育背景",
-      role: "9本9硕 · 本科软件工程",
-      note: "硕士阶段研究密码学与系统安全方向。",
+      role: "本科 · 软件工程 / 硕士在读",
+      note: "密码学与信息安全方向研究。",
     },
     {
       period: "2026.01 – 2026.03",
@@ -47,11 +127,10 @@ window.PROFILE_DATA = {
     {
       period: "2026.08 – 2026.12",
       role: "字节跳动 · 研发实习生",
-      note: "业务研发与 AI Native 工程交付实践。",
+      note: "业务研发与 AI Native 工程实践。",
     },
   ],
 
-  /* 只保留公开仓库，不列 Private Lab */
   projects: [
     {
       icon: "♟️",
@@ -78,8 +157,9 @@ window.PROFILE_DATA = {
 
   contact: {
     title: "保持联系 👋",
-    desc: "欢迎交流解谜游戏、AI 工具、密码学，或者单纯约杯咖啡。",
+    desc: "欢迎交流解谜、Puzzle Hunt / CTF、音游、AI 工具或密码学。",
     githubUrl: "https://github.com/flyingdoraemon",
-    wechatDisplay: "微信见帖子二维码",
+    /* 放入你的微信二维码图片路径（例如 ./assets/wechat-qr.png）或图床直链即可直接跳转/展示 */
+    wechatQrUrl: "./assets/wechat-qr.png",
   },
 };
