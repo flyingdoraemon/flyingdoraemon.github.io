@@ -127,6 +127,7 @@
         </div>
       `;
     } else if (id === "sizeable") {
+      const icons = window.GAME_ICONS || {};
       panel.innerHTML = `
         <div class="unlock-body">
           <div class="game-groups">
@@ -135,16 +136,18 @@
                 (cat) => `
               <div class="game-group">
                 <div class="game-group-head">
-                  <span>${cat.icon}</span>
                   <span>${cat.group}</span>
                 </div>
                 <div class="game-pill-list">
                   ${cat.items
-                    .map((g) =>
-                      g.url
-                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${g.name} ↗</a>`
-                        : `<span class="game-pill">${g.name}</span>`
-                    )
+                    .map((g) => {
+                      const svg = icons[g.iconKey]
+                        ? `<span class="game-pill-icon" aria-hidden="true">${icons[g.iconKey]}</span>`
+                        : "";
+                      return g.url
+                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${svg}<span>${g.name} ↗</span></a>`
+                        : `<span class="game-pill">${svg}<span>${g.name}</span></span>`;
+                    })
                     .join("")}
                 </div>
               </div>`
@@ -164,7 +167,7 @@
               <div class="timeline-item">
                 <div class="timeline-period">${t.period}</div>
                 <div class="timeline-role">${t.role}</div>
-                <p class="timeline-note">${t.note}</p>
+                ${t.note ? `<p class="timeline-note">${t.note}</p>` : ""}
               </div>`
               )
               .join("")}
@@ -252,7 +255,7 @@
     saveUnlocks();
     renderTurtlePanel();
     syncUi();
-    showToast("🐢 在月球背面找到了隐藏小乌龟！");
+    showToast("🐢 在樱花岛石墙后找到了隐藏小乌龟！");
   }
 
   function initTheme() {

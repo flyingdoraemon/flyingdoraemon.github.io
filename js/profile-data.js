@@ -63,61 +63,77 @@ window.PROFILE_DATA = {
     },
   ],
 
-  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（像素 / 解谜 / 音游） */
+  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（全套自定义 SVG 图标） */
   gameCategories: [
     {
       group: "像素 · 四幻神",
-      icon: "🧱",
       items: [
-        { name: "Minecraft (MC)", url: "" },
-        { name: "Terraria (泰拉瑞亚)", url: "" },
-        { name: "Don't Starve (饥荒)", url: "" },
-        { name: "Stardew Valley (星露谷物语)", url: "" },
+        { name: "Minecraft (MC)", iconKey: "mc", url: "" },
+        { name: "Terraria (泰拉瑞亚)", iconKey: "tr", url: "" },
+        { name: "Don't Starve (饥荒)", iconKey: "dst", url: "" },
+        { name: "Stardew Valley (星露谷物语)", iconKey: "stardew", url: "" },
       ],
     },
     {
       group: "解谜",
-      icon: "🧩",
       items: [
-        { name: "Rusty Lake（锈湖全系列）", url: "" },
-        { name: "Gorogoa（画中世界）", url: "" },
-        { name: "Monument Valley（纪念碑谷）", url: "" },
-        { name: "Linelight", url: "" },
-        { name: "Sizeable", url: "" },
-        { name: "ibb & obb", url: "" },
-        { name: "Öoo", url: "" },
-        { name: "纸笔解谜（Akari / Nonogram）", url: "" },
+        { name: "Rusty Lake（锈湖全系列）", iconKey: "rustylake", url: "" },
+        { name: "Gorogoa（画中世界）", iconKey: "gorogoa", url: "" },
+        { name: "Monument Valley（纪念碑谷）", iconKey: "mv", url: "" },
+        { name: "Linelight", iconKey: "linelight", url: "" },
+        { name: "Sizeable", iconKey: "sizeable", url: "" },
+        { name: "ibb & obb", iconKey: "ibbobb", url: "" },
+        { name: "Öoo", iconKey: "ooo", url: "" },
+        { name: "纸笔解谜", iconKey: "paper", url: "" },
+        { name: "Islands of Insight", iconKey: "insight", url: "" },
+        { name: "GRIS", iconKey: "gris", url: "" },
+        { name: "The Last Campfire", iconKey: "campfire", url: "" },
+        { name: "后室系列", iconKey: "backrooms", url: "" },
+        { name: "Pikuniku", iconKey: "pikuniku", url: "" },
+        { name: "Portal 系列", iconKey: "portal", url: "" },
       ],
     },
     {
       group: "音游",
-      icon: "🎵",
       items: [
-        { name: "Arcaea", url: "" },
-        { name: "Deemo", url: "" },
-        { name: "Cytus", url: "" },
-        { name: "Phigros", url: "" },
-        { name: "Muse Dash", url: "" },
-        { name: "Project SEKAI (PJSK)", url: "" },
-        { name: "maimai（舞萌 DX）", url: "" },
-        { name: "太鼓达人", url: "" },
+        { name: "Arcaea", iconKey: "arcaea", url: "" },
+        { name: "Deemo", iconKey: "deemo", url: "" },
+        { name: "Cytus", iconKey: "cytus", url: "" },
+        { name: "Phigros", iconKey: "phigros", url: "" },
+        { name: "Muse Dash", iconKey: "musedash", url: "" },
+        { name: "Project SEKAI (PJSK)", iconKey: "pjsk", url: "" },
+        { name: "maimai（舞萌 DX）", iconKey: "maimai", url: "" },
+        { name: "太鼓达人", iconKey: "taiko", url: "" },
+      ],
+    },
+    {
+      group: "其他",
+      items: [
+        { name: "戴森球计划", iconKey: "dsp", url: "" },
+        { name: "底特律：变人", iconKey: "detroit", url: "" },
+        { name: "森林", iconKey: "forest", url: "" },
+        { name: "森林之子", iconKey: "sotf", url: "" },
+        { name: "几何冲刺", iconKey: "gd", url: "" },
+        { name: "Ori 系列", iconKey: "ori", url: "" },
+        { name: "幻兽帕鲁", iconKey: "palworld", url: "" },
+        { name: "糖豆人", iconKey: "fallguys", url: "" },
       ],
     },
   ],
 
-  /* 碑 II 隐藏彩蛋 · 月球背面小乌龟 🐢 */
+  /* 碑 II 隐藏彩蛋 · Sakura 樱花岛墙后小乌龟 🐢 */
   turtleEasterEgg: {
     badge: "SECRET · 🐢",
-    title: "你在月球背面找到了隐藏小乌龟！",
-    desc: "致敬 Sizeable 海滩关藏在月球背面的小乌龟——彩蛋内容待后续设计。",
+    title: "你在樱花岛石墙后找到了隐藏小乌龟！",
+    desc: "致敬 Sizeable Level 2-4 Sakura 敲锣台后方暗墙里的小乌龟——彩蛋内容待后续设计。",
   },
 
   /* 碑 III · Linelight 解锁：个人经历 & 公开 GitHub 仓库 */
   timeline: [
     {
       period: "教育背景",
-      role: "本科 · 软件工程 / 硕士在读",
-      note: "密码学与信息安全方向研究。",
+      role: "本科软件工程，硕士信息安全",
+      note: "",
     },
     {
       period: "2026.01 – 2026.03",
@@ -159,7 +175,6 @@ window.PROFILE_DATA = {
     title: "保持联系 👋",
     desc: "欢迎交流解谜、Puzzle Hunt / CTF、音游、AI 工具或密码学。",
     githubUrl: "https://github.com/flyingdoraemon",
-    /* 放入你的微信二维码图片路径（例如 ./assets/wechat-qr.png）或图床直链即可直接跳转/展示 */
     wechatQrUrl: "./assets/wechat-qr.png",
   },
 };

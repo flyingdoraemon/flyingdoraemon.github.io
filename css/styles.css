@@ -581,8 +581,8 @@ main {
   overflow: hidden;
   border: 1px solid var(--border);
   position: relative;
-  /* Night/dusk sky backdrop clearly evokes the Moon & ocean tide! */
-  background: radial-gradient(circle at 72% 18%, #2e3b5c 0%, #1c243c 52%, #13192b 100%);
+  /* Serene Sakura twilight-blush sky backdrop */
+  background: radial-gradient(circle at 70% 18%, #4b3d59 0%, #2d2942 52%, #1d1c2e 100%);
   user-select: none;
 }
 
@@ -908,14 +908,29 @@ main {
 .game-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.34rem 0.78rem;
+  gap: 0.42rem;
+  padding: 0.34rem 0.76rem 0.34rem 0.56rem;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
   font-size: 0.83rem;
   color: var(--ink-secondary);
   transition: border-color 0.18s, transform 0.15s, color 0.18s;
+}
+
+.game-pill-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.game-pill-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
 }
 
 .game-pill:hover {

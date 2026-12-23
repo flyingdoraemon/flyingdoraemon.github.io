@@ -1,28 +1,21 @@
 /**
- * 碑 II · 真 3D 可旋转 Sizeable 浮岛（忠实还原原版交互与 Seaside/Desert 关卡机制）
+ * 碑 II · 1:1 复刻原版 Sizeable Level 2-4：Sakura（樱花岛 · 第 10 关）
  *
- * 交互方式（还原原版）：
- *  - 光标悬停在物体上直接滚轮放大/缩小（无需先选中，触屏可轻点循环缩放）
- *  - 拖拽空白处 360° 自由旋转浮岛
- *  - 点击发光石柱 / 隐藏小乌龟直接拾取
- *
- * 忠实细节：
- *  - 暗色星空夜幕 + 银灰陨石坑月球（直观联想潮汐）
- *  - 原版 Seaside 小乌龟藏在「月球背面」，转视角绕到月球后方即可找到 🐢
- *  - 珍珠稳稳托在海贝下壳中心，上壳掀开露出珍珠与光柱 #1
- *  - 清晰凹陷绿洲水坑 + 棕榈树缩小后持续蒸发水汽粒子上升成云 + 浮云放大后吹出白色风流吹散沙丘露光柱 #2
- *  - 宝箱完全绑定在沉船内部，其他状态下绝不提前显示；仅退潮（月亮=S）后缩小沉船至 S 时弹出宝箱，再放大宝箱开盖得光柱 #3！
+ * 原版完整机制还原（纯悬停滚轮缩放 + 360° 拖拽旋转视角 + 点击拾取）：
+ *  1. 🥁 铜锣(L) + 🪙 铙钹(L) + 🔔 后方铜钟(S) 降低锣架使锣钹共鸣撞击 → 🐉 青石龙苏醒喷火焚烧樱花树 → 露【光柱 #1】
+ *  2. 🔔 右侧铜钟(S) 降下锣架后方暗墙石块 → 墙内露出原版位置【隐藏小乌龟 🐢】（点击后弹跳消失）
+ *  3. 🔔 左侧铜钟(L) 升起和风屋社前方的草坪石台 → 岛屿底层石基下露出【光柱 #2】
+ *  4. 🔔 左侧铜钟(M) + 🔔 右侧铜钟(M) 调齐石阶连通屋社门口 → 和风移门向两侧滑开，露出屋内【光柱 #3】
  */
 window.SizeablePuzzle = (function () {
   const T = window.THREE;
 
   const SCALES = {
-    moon:  [0.44, 0.82, 1.24],
-    clam:  [0.58, 0.94, 1.36],
-    palm:  [0.42, 0.82, 1.22],
-    cloud: [0.52, 0.94, 1.46],
-    boat:  [0.42, 0.82, 1.16],
-    chest: [0.68, 1.02, 1.42],
+    gong:      [0.56, 0.92, 1.34],
+    cymbal:    [0.56, 0.92, 1.34],
+    bellBack:  [0.54, 0.90, 1.28],
+    bellLeft:  [0.54, 0.90, 1.28],
+    bellRight: [0.54, 0.90, 1.28],
   };
 
   let canvas = null;
@@ -32,44 +25,47 @@ window.SizeablePuzzle = (function () {
   let rafId = null;
   let lastTs = 0;
 
-  // Camera orbit
-  let targetAzimuth = 0.66;
-  let azimuth = 0.66;
-  let targetPolar = 0.97;
-  let polar = 0.97;
-  const CAM_RADIUS = 15.8;
+  // 360° Damped Orbit Camera
+  let targetAzimuth = 0.62;
+  let azimuth = 0.62;
+  let targetPolar = 0.96;
+  let polar = 0.96;
+  const CAM_RADIUS = 16.2;
 
-  // Puzzle state
-  let sizes = { moon: 2, clam: 0, palm: 2, cloud: 0, boat: 2, chest: 0 };
+  // Authentic Level 2-4 Sakura state
+  let sizes = { gong: 0, cymbal: 0, bellBack: 2, bellLeft: 0, bellRight: 2 };
   let hoveredObj = null;
-  let hoveredPick = null; // "pillar" | "turtle" | null
-  let chestRevealed = false;
+  let hoveredPick = null;
+  let dragonFired = false;
+  let treeBurnProgress = 0; // 0 = lush sakura, 1 = burned away
+  let fireTimer = 0;
   let pillarsFound = { p1: false, p2: false, p3: false };
   let turtleFound = false;
-  let turtleVanishT = 0; // 0 = intact, 0..1 vanishing pop, 1 = gone
+  let turtleVanishT = 0;
   let solved = false;
   let onSolveCb = null;
   let onTurtleCb = null;
 
-  // Scene refs
+  // Dynamic 3D scene references
   const objGroups = {};
   const pillarObjs = {};
-  let waterMesh = null;
-  let oasisWater = null;
-  let oasisRipple1 = null;
-  let oasisRipple2 = null;
-  let clamTopPivot = null;
-  let chestLidPivot = null;
-  let sandPile = null;
+  let gongPlatform = null;
+  let leftLawnBlock = null;
+  let rightStepBlock = null;
+  let backWallBlock = null;
+  let sakuraTree = null;
+  let dragonEyes = [];
+  let dragonMouthPos = new T.Vector3(1.1, 1.35, -0.55);
+  let doorLeft = null;
+  let doorRight = null;
+  let pathGlowStrips = [];
   let hoverRing = null;
   let turtleGroup = null;
   let altarBeacon = null;
   let altarLight = null;
   const socketPads = [];
   const particles = [];
-  const windStreaks = [];
-  let steamTimer = 0;
-  let windTimer = 0;
+  const petals = [];
 
   const raycaster = new T.Raycaster();
   const pointer = new T.Vector2();
@@ -82,29 +78,23 @@ window.SizeablePuzzle = (function () {
     return new T.MeshStandardMaterial({
       color,
       roughness: opts.roughness ?? 0.78,
-      metalness: opts.metalness ?? 0.05,
+      metalness: opts.metalness ?? 0.06,
       flatShading: true,
       ...opts,
     });
   }
 
-  function isCloudSpawned() {
-    return sizes.palm === 0;
+  function isDragonTriggered() {
+    return dragonFired || (sizes.gong === 2 && sizes.cymbal === 2 && sizes.bellBack === 0);
   }
-  function isLowTide() {
-    return sizes.moon === 0;
+  function isTurtleWallLowered() {
+    return sizes.bellRight === 0;
   }
-  function isClamOpen() {
-    return sizes.clam === 2;
+  function isFrontLawnLifted() {
+    return sizes.bellLeft === 2;
   }
-  function isSandBlown() {
-    return isCloudSpawned() && sizes.cloud === 2;
-  }
-  function isChestActive() {
-    return chestRevealed && isLowTide();
-  }
-  function isChestOpen() {
-    return isChestActive() && sizes.chest === 2;
+  function isPathAligned() {
+    return sizes.bellLeft === 1 && sizes.bellRight === 1;
   }
   function pillarCount() {
     return Object.values(pillarsFound).filter(Boolean).length;
@@ -117,98 +107,90 @@ window.SizeablePuzzle = (function () {
       m.position.copy(pos);
       const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const spd = (0.65 + Math.random() * 0.85) * spread;
-      const vel = new T.Vector3(Math.cos(ang) * spd, 1.3 + Math.random() * 1.2, Math.sin(ang) * spd);
+      const vel = new T.Vector3(Math.cos(ang) * spd, 1.3 + Math.random() * 1.1, Math.sin(ang) * spd);
       scene.add(m);
       particles.push({ mesh: m, vel, gravity: 4.5, life: 0, maxLife: 0.52 + Math.random() * 0.22 });
     }
   }
 
-  // Rising white steam particles from oasis to cloud during evaporation
-  function spawnSteamPuff() {
+  function spawnFireParticle() {
+    const col = Math.random() > 0.4 ? 0xff7b2e : 0xffd257;
     const m = new T.Mesh(
-      new T.IcosahedronGeometry(0.11 + Math.random() * 0.06, 0),
-      new T.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.65 })
+      new T.IcosahedronGeometry(0.12 + Math.random() * 0.07, 0),
+      new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 })
     );
-    m.position.set(
-      -0.35 + (Math.random() - 0.5) * 0.7,
-      0.34,
-      -0.05 + (Math.random() - 0.5) * 0.7
-    );
-    const vel = new T.Vector3(0.32 + (Math.random() - 0.5) * 0.22, 1.35 + Math.random() * 0.45, -0.32);
+    m.position.copy(dragonMouthPos);
+    const target = new T.Vector3(1.85, 0.95, 1.35);
+    const dir = target.sub(dragonMouthPos).normalize();
+    const vel = dir.multiplyScalar(3.6 + Math.random() * 0.8);
+    vel.x += (Math.random() - 0.5) * 0.5;
+    vel.y += (Math.random() - 0.5) * 0.45;
+    vel.z += (Math.random() - 0.5) * 0.5;
     scene.add(m);
-    particles.push({ mesh: m, vel, gravity: -0.25, life: 0, maxLife: 1.45 });
+    particles.push({ mesh: m, vel, gravity: -0.6, life: 0, maxLife: 0.65 });
   }
 
-  // Blowing wind ribbon & sand grains from Cloud -> Sand Mound
-  function spawnWindGust() {
-    const streak = new T.Mesh(
-      new T.BoxGeometry(0.75, 0.045, 0.045),
-      new T.MeshBasicMaterial({ color: 0xeef8ff, transparent: true, opacity: 0.65 })
-    );
-    const base = objGroups.cloud.group.position;
-    streak.position.set(
-      base.x + 0.1 + (Math.random() - 0.5) * 0.35,
-      base.y - 0.35 + (Math.random() - 0.5) * 0.45,
-      base.z + (Math.random() - 0.5) * 0.45
-    );
-    streak.rotation.z = -0.68;
-    const vel = new T.Vector3(1.9, -1.65, -0.22);
-    scene.add(streak);
-    windStreaks.push({ mesh: streak, vel, life: 0, maxLife: 0.72 });
+  function buildBellMesh(frameColor, bellColor) {
+    const group = new T.Group();
+    // Miniature Japanese wooden bell frame (does not scale, bell hangs inside!)
+    const postMat = flatMat(frameColor);
+    const postL = new T.Mesh(new T.BoxGeometry(0.1, 0.98, 0.1), postMat);
+    postL.position.set(-0.34, 0.49, 0); postL.castShadow = true;
+    const postR = postL.clone(); postR.position.x = 0.34;
+    const beam = new T.Mesh(new T.BoxGeometry(0.92, 0.12, 0.16), postMat);
+    beam.position.set(0, 0.98, 0); beam.castShadow = true;
+    const cap = new T.Mesh(new T.BoxGeometry(1.06, 0.08, 0.24), flatMat(0x3a4354));
+    cap.position.set(0, 1.07, 0);
+    group.add(postL, postR, beam, cap);
 
-    // Also scatter warm sand grains while mound is blowing away
-    if (sandPile.scale.x > 0.06) {
-      const grain = new T.Mesh(
-        new T.IcosahedronGeometry(0.08, 0),
-        new T.MeshBasicMaterial({ color: 0xf1d49c, transparent: true, opacity: 0.85 })
-      );
-      grain.position.set(1.5 + (Math.random() - 0.5) * 0.5, 0.65 + Math.random() * 0.4, -1.0 + (Math.random() - 0.5) * 0.5);
-      scene.add(grain);
-      particles.push({
-        mesh: grain,
-        vel: new T.Vector3(2.2 + Math.random(), 0.7 + Math.random() * 0.8, -0.5 + Math.random()),
-        gravity: 2.2,
-        life: 0,
-        maxLife: 0.65,
-      });
-    }
+    // Scalable Bronze Bell hanging from top beam
+    const visual = new T.Group();
+    visual.position.set(0, 0.62, 0);
+    const bellMat = flatMat(bellColor, { metalness: 0.28, roughness: 0.45 });
+    const body = new T.Mesh(new T.CylinderGeometry(0.16, 0.26, 0.44, 8), bellMat);
+    body.castShadow = true;
+    const crown = new T.Mesh(new T.SphereGeometry(0.16, 8, 6), bellMat);
+    crown.position.y = 0.2;
+    const rim = new T.Mesh(new T.TorusGeometry(0.25, 0.035, 6, 10), flatMat(0xf0c76e, { metalness: 0.35 }));
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.21;
+    visual.add(body, crown, rim);
+    group.add(visual);
+    return { group, visual };
   }
 
   function buildTurtleMesh() {
     const g = new T.Group();
     const shell = new T.Mesh(
-      new T.DodecahedronGeometry(0.22, 0),
-      flatMat(0x3ba368, { emissive: 0x1d5235, emissiveIntensity: 0.25 })
+      new T.DodecahedronGeometry(0.24, 0),
+      flatMat(0x3ba368, { emissive: 0x1d5235, emissiveIntensity: 0.22 })
     );
-    shell.scale.set(1.1, 0.7, 1.25);
-    shell.position.y = 0.12;
+    shell.scale.set(1.1, 0.72, 1.24);
+    shell.position.y = 0.14;
+    shell.castShadow = true;
     g.add(shell);
 
     const skinMat = flatMat(0x7dd18a);
-    const head = new T.Mesh(new T.IcosahedronGeometry(0.105, 0), skinMat);
-    head.position.set(0, 0.13, 0.29);
+    const head = new T.Mesh(new T.IcosahedronGeometry(0.11, 0), skinMat);
+    head.position.set(0, 0.15, 0.31);
     g.add(head);
 
     const eyeMat = new T.MeshBasicMaterial({ color: 0x121a16 });
     const eyeL = new T.Mesh(new T.SphereGeometry(0.022, 6, 6), eyeMat);
-    eyeL.position.set(0.05, 0.16, 0.36);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = -0.05;
+    eyeL.position.set(0.05, 0.18, 0.38);
+    const eyeR = eyeL.clone(); eyeR.position.x = -0.05;
     g.add(eyeL, eyeR);
 
-    for (const [fx, fz] of [[-0.17, 0.12], [0.17, 0.12], [-0.16, -0.14], [0.16, -0.14]]) {
-      const foot = new T.Mesh(new T.BoxGeometry(0.095, 0.06, 0.13), skinMat);
+    for (const [fx, fz] of [[-0.18, 0.14], [0.18, 0.14], [-0.16, -0.15], [0.16, -0.15]]) {
+      const foot = new T.Mesh(new T.BoxGeometry(0.1, 0.06, 0.14), skinMat);
       foot.position.set(fx, 0.04, fz);
       g.add(foot);
     }
-
-    const hit = new T.Mesh(new T.SphereGeometry(0.38, 8, 8), new T.MeshBasicMaterial({ visible: false }));
-    hit.position.y = 0.14;
+    const hit = new T.Mesh(new T.SphereGeometry(0.4, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 0.15;
     g.add(hit);
 
-    g.traverse((ch) => {
-      ch.userData.pickType = "turtle";
-    });
+    g.traverse((ch) => { ch.userData.pickType = "turtle"; });
     return g;
   }
 
@@ -217,405 +199,372 @@ window.SizeablePuzzle = (function () {
     camera = new T.PerspectiveCamera(29, 16 / 10, 0.1, 120);
     updateCamera(1);
 
-    // Night-moonlight atmospheric lighting (crisp silver moonlight + warm island fill)
-    const hemi = new T.HemisphereLight(0xdbe8ff, 0x4b5f78, 1.15);
+    // Warm Japanese dusk-blush Sakura lighting
+    const hemi = new T.HemisphereLight(0xffeef4, 0x5c5b7a, 1.2);
     scene.add(hemi);
 
-    const moonKey = new T.DirectionalLight(0xeef4ff, 1.32);
-    moonKey.position.set(8, 13, 8);
-    moonKey.castShadow = true;
-    moonKey.shadow.mapSize.set(1024, 1024);
-    moonKey.shadow.camera.near = 2;
-    moonKey.shadow.camera.far = 32;
-    moonKey.shadow.camera.left = -6.5;
-    moonKey.shadow.camera.right = 6.5;
-    moonKey.shadow.camera.top = 6.5;
-    moonKey.shadow.camera.bottom = -6.5;
-    moonKey.shadow.bias = -0.0008;
-    scene.add(moonKey);
+    const key = new T.DirectionalLight(0xfff1dc, 1.38);
+    key.position.set(8, 14, 9);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 2;
+    key.shadow.camera.far = 34;
+    key.shadow.camera.left = -6.8;
+    key.shadow.camera.right = 6.8;
+    key.shadow.camera.top = 6.8;
+    key.shadow.camera.bottom = -6.8;
+    key.shadow.bias = -0.0008;
+    scene.add(key);
 
-    const warmFill = new T.DirectionalLight(0xffdcb2, 0.55);
-    warmFill.position.set(-7, 6, -8);
-    scene.add(warmFill);
+    const rim = new T.DirectionalLight(0xf6b8cf, 0.55);
+    rim.position.set(-8, 6, -9);
+    scene.add(rim);
 
-    // Subtle 3D Night Sky Starfield (makes dark backdrop clearly read as night/Moon!)
-    const starGeo = new T.OctahedronGeometry(0.06, 0);
-    const starMat = new T.MeshBasicMaterial({ color: 0xfff8e2, transparent: true, opacity: 0.75 });
-    for (let i = 0; i < 48; i++) {
-      const s = new T.Mesh(starGeo, starMat);
-      const theta = (i * 2.39996) % (Math.PI * 2);
-      const phi = 0.25 + ((i * 0.37) % 1.05);
-      const rad = 18 + (i % 5) * 2.4;
-      s.position.set(
-        rad * Math.sin(phi) * Math.cos(theta),
-        rad * Math.cos(phi) + 2,
-        rad * Math.sin(phi) * Math.sin(theta)
+    // Drifting Low-Poly Sakura Petals!
+    const petalGeo = new T.BoxGeometry(0.11, 0.018, 0.07);
+    const petalColors = [0xffb7d1, 0xffd2e3, 0xf79ebe];
+    for (let i = 0; i < 30; i++) {
+      const pm = new T.Mesh(
+        petalGeo,
+        new T.MeshBasicMaterial({ color: petalColors[i % 3], transparent: true, opacity: 0.85 })
       );
-      s.scale.setScalar(0.55 + (i % 3) * 0.35);
-      scene.add(s);
+      pm.position.set(
+        (Math.random() - 0.5) * 9,
+        0.5 + Math.random() * 5.2,
+        (Math.random() - 0.5) * 9
+      );
+      scene.add(pm);
+      petals.push({
+        mesh: pm,
+        vy: 0.32 + Math.random() * 0.25,
+        phase: Math.random() * Math.PI * 2,
+        sway: 0.5 + Math.random() * 0.6,
+      });
     }
 
-    // ---------- Floating Low-Poly Island ----------
+    // ---------- Floating Japanese Garden Island Base ----------
     const island = new T.Group();
     scene.add(island);
 
-    const underMain = new T.Mesh(new T.CylinderGeometry(3.85, 1.5, 2.3, 8), flatMat(0x5e5864));
-    underMain.position.set(0, -1.62, 0);
-    underMain.rotation.y = Math.PI / 8;
-    underMain.receiveShadow = true;
-    island.add(underMain);
+    const underRock = new T.Mesh(new T.CylinderGeometry(4.0, 1.55, 2.35, 8), flatMat(0x5d5768));
+    underRock.position.set(0, -1.78, 0);
+    underRock.rotation.y = Math.PI / 8;
+    island.add(underRock);
 
-    const underSpire = new T.Mesh(new T.ConeGeometry(1.4, 1.45, 6), flatMat(0x736c79));
-    underSpire.position.set(0.25, -3.28, -0.15);
-    underSpire.rotation.x = Math.PI;
-    island.add(underSpire);
+    const underTip = new T.Mesh(new T.ConeGeometry(1.42, 1.45, 6), flatMat(0x746d82));
+    underTip.position.set(-0.2, -3.45, 0.15);
+    underTip.rotation.x = Math.PI;
+    island.add(underTip);
 
-    // Beach / Seafloor Slab
-    const sandBase = new T.Mesh(new T.BoxGeometry(5.6, 0.46, 5.6), flatMat(0xe5cda5));
-    sandBase.position.set(0, -0.44, 0);
-    sandBase.receiveShadow = true;
-    sandBase.castShadow = true;
-    island.add(sandBase);
+    // Solid Dark-Slate Foundation Slab
+    const baseSlab = new T.Mesh(new T.BoxGeometry(5.8, 0.52, 5.8), flatMat(0x7e8392));
+    baseSlab.position.set(0, -0.5, 0);
+    baseSlab.receiveShadow = true;
+    baseSlab.castShadow = true;
+    island.add(baseSlab);
 
-    // Upper Grass Lawn around recessed Oasis Pond (4 border slabs leaving a REAL sunken pond pit!)
-    const lawnMat = flatMat(0x7db383);
-    // Back lawn strip
-    const lBack = new T.Mesh(new T.BoxGeometry(3.55, 0.52, 1.65), lawnMat);
-    lBack.position.set(-1.0, 0.03, -1.75);
-    lBack.receiveShadow = true; lBack.castShadow = true;
-    // Left lawn strip
-    const lLeft = new T.Mesh(new T.BoxGeometry(1.68, 0.52, 1.6), lawnMat);
-    lLeft.position.set(-1.94, 0.03, -0.12);
-    lLeft.receiveShadow = true; lLeft.castShadow = true;
-    // Front lawn strip
-    const lFront = new T.Mesh(new T.BoxGeometry(3.55, 0.52, 0.45), lawnMat);
-    lFront.position.set(-1.0, 0.03, 0.46);
-    lFront.receiveShadow = true; lFront.castShadow = true;
-    // Right thin divider strip
-    const lRight = new T.Mesh(new T.BoxGeometry(0.44, 0.52, 1.6), lawnMat);
-    lRight.position.set(0.56, 0.03, -0.12);
-    lRight.receiveShadow = true; lRight.castShadow = true;
-    island.add(lBack, lLeft, lFront, lRight);
+    // Fixed Back-Left Terrace supporting Japanese Shrine House
+    const houseTerrace = new T.Mesh(new T.BoxGeometry(2.7, 0.72, 2.55), flatMat(0x88ba87));
+    houseTerrace.position.set(-1.55, 0.12, -1.6);
+    houseTerrace.receiveShadow = true;
+    houseTerrace.castShadow = true;
+    island.add(houseTerrace);
 
-    // Sunken Oasis Pond Basin (unmistakable turquoise pond with sandy floor + white shoreline + ripples!)
-    const oasisFloor = new T.Mesh(new T.BoxGeometry(1.52, 0.16, 1.35), flatMat(0xc8ae84));
-    oasisFloor.position.set(-0.38, -0.14, -0.32);
-    oasisFloor.receiveShadow = true;
-    island.add(oasisFloor);
+    // Front Entry Courtyard (fixed stone garden with stepping stone leading into Left Lawn)
+    const frontDeck = new T.Mesh(new T.BoxGeometry(2.9, 0.36, 1.75), flatMat(0xe7dfd1));
+    frontDeck.position.set(-1.45, -0.06, 2.02);
+    frontDeck.receiveShadow = true;
+    frontDeck.castShadow = true;
+    island.add(frontDeck);
 
-    const oasisInnerRim = new T.Mesh(
-      new T.RingGeometry(0.56, 0.64, 16),
-      new T.MeshBasicMaterial({ color: 0xeef8fa, side: T.DoubleSide, transparent: true, opacity: 0.55 })
+    // Fixed Right-Front Terrace (holds large Sakura Tree & Dragon)
+    const rightFrontTerrace = new T.Mesh(new T.BoxGeometry(2.7, 0.42, 2.8), flatMat(0x91bf8c));
+    rightFrontTerrace.position.set(1.5, -0.03, 1.45);
+    rightFrontTerrace.receiveShadow = true;
+    rightFrontTerrace.castShadow = true;
+    island.add(rightFrontTerrace);
+
+    // ---------- Japanese Shrine House (Shoji sliding doors open when Bells align path!) ----------
+    const house = new T.Group();
+    house.position.set(-1.62, 0.48, -1.65);
+    island.add(house);
+
+    // House floor & warm glowing interior room
+    const hFloor = new T.Mesh(new T.BoxGeometry(2.05, 0.12, 1.7), flatMat(0x9b6b4c));
+    hFloor.position.y = 0.06; hFloor.receiveShadow = true;
+    house.add(hFloor);
+
+    const wallCream = flatMat(0xf8efe2);
+    const woodRed = flatMat(0xb84942);
+    const roofSlate = flatMat(0x3a4359);
+
+    const wBack = new T.Mesh(new T.BoxGeometry(1.9, 1.15, 0.12), wallCream);
+    wBack.position.set(0, 0.68, -0.74); wBack.castShadow = true;
+    const wLeft = new T.Mesh(new T.BoxGeometry(0.12, 1.15, 1.56), wallCream);
+    wLeft.position.set(-0.9, 0.68, 0); wLeft.castShadow = true;
+    const wRight = wLeft.clone(); wRight.position.x = 0.9;
+    house.add(wBack, wLeft, wRight);
+
+    // Warm interior golden glow back panel
+    const innerGlow = new T.Mesh(
+      new T.PlaneGeometry(1.65, 1.0),
+      new T.MeshBasicMaterial({ color: 0xffe4a6, side: T.DoubleSide })
     );
-    oasisInnerRim.rotation.x = -Math.PI / 2;
-    oasisInnerRim.position.set(-0.38, 0.19, -0.32);
-    island.add(oasisInnerRim);
+    innerGlow.position.set(0, 0.64, -0.66);
+    house.add(innerGlow);
 
-    oasisWater = new T.Group();
-    oasisWater.position.set(-0.38, 0.14, -0.32);
-    const pondSurface = new T.Mesh(
-      new T.BoxGeometry(1.42, 0.12, 1.24),
-      new T.MeshStandardMaterial({
-        color: 0x3eb8d0,
-        emissive: 0x165568,
-        emissiveIntensity: 0.25,
-        roughness: 0.15,
-        transparent: true,
-        opacity: 0.88,
-        flatShading: true,
-      })
-    );
-    oasisWater.add(pondSurface);
+    // Corner crimson pillars
+    for (const [px, pz] of [[-0.92, 0.74], [0.92, 0.74], [-0.92, -0.74], [0.92, -0.74]]) {
+      const col = new T.Mesh(new T.BoxGeometry(0.14, 1.24, 0.14), woodRed);
+      col.position.set(px, 0.72, pz); col.castShadow = true;
+      house.add(col);
+    }
 
-    oasisRipple1 = new T.Mesh(
-      new T.RingGeometry(0.18, 0.23, 14),
-      new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide, transparent: true, opacity: 0.55 })
-    );
-    oasisRipple1.rotation.x = -Math.PI / 2;
-    oasisRipple1.position.y = 0.07;
-    oasisWater.add(oasisRipple1);
+    // Two Sliding Shoji Doors on front face (z = +0.74)
+    const shojiMat = flatMat(0xfff9f0);
+    const buildShoji = () => {
+      const d = new T.Group();
+      const pane = new T.Mesh(new T.BoxGeometry(0.84, 1.06, 0.06), shojiMat);
+      const frame = new T.Mesh(new T.BoxGeometry(0.88, 1.1, 0.04), woodRed);
+      const barH = new T.Mesh(new T.BoxGeometry(0.84, 0.04, 0.08), woodRed);
+      const barV = new T.Mesh(new T.BoxGeometry(0.04, 1.06, 0.08), woodRed);
+      d.add(frame, pane, barH, barV);
+      return d;
+    };
+    doorLeft = buildShoji();
+    doorLeft.position.set(-0.44, 0.64, 0.73);
+    doorRight = buildShoji();
+    doorRight.position.set(0.44, 0.64, 0.73);
+    house.add(doorLeft, doorRight);
 
-    oasisRipple2 = new T.Mesh(
-      new T.RingGeometry(0.36, 0.4, 14),
-      new T.MeshBasicMaterial({ color: 0xffffff, side: T.DoubleSide, transparent: true, opacity: 0.35 })
-    );
-    oasisRipple2.rotation.x = -Math.PI / 2;
-    oasisRipple2.position.y = 0.07;
-    oasisWater.add(oasisRipple2);
-    island.add(oasisWater);
+    // Tiered Japanese Pagoda Roof
+    const roof1 = new T.Mesh(new T.ConeGeometry(1.75, 0.56, 4), roofSlate);
+    roof1.rotation.y = Math.PI / 4;
+    roof1.position.set(0, 1.54, 0); roof1.castShadow = true;
+    const roofRidge = new T.Mesh(new T.BoxGeometry(1.42, 0.14, 0.18), flatMat(0xd99e4c));
+    roofRidge.position.set(0, 1.84, 0);
+    house.add(roof1, roofRidge);
 
-    // Side Sandstone Cliff (Right-Back, holds Sand Mound & Lighthouse)
-    const cliffRight = new T.Mesh(new T.BoxGeometry(2.05, 0.65, 2.4), flatMat(0xdfc097));
-    cliffRight.position.set(1.75, 0.08, -1.35);
-    cliffRight.receiveShadow = true;
-    cliffRight.castShadow = true;
-    island.add(cliffRight);
-
-    // Miniature Lighthouse
-    const lhBase = new T.Mesh(new T.CylinderGeometry(0.26, 0.34, 1.05, 7), flatMat(0xf8f3ea));
-    lhBase.position.set(2.25, 0.92, -2.02);
-    lhBase.castShadow = true;
-    island.add(lhBase);
-    const lhStripe = new T.Mesh(new T.CylinderGeometry(0.28, 0.31, 0.28, 7), flatMat(0xde8273));
-    lhStripe.position.set(2.25, 1.02, -2.02);
-    island.add(lhStripe);
-    const lhRoof = new T.Mesh(new T.ConeGeometry(0.32, 0.4, 7), flatMat(0x5b8f98));
-    lhRoof.position.set(2.25, 1.64, -2.02);
-    lhRoof.castShadow = true;
-    island.add(lhRoof);
-
-    // ---------- Altar + 3 Pillar Square Sockets ----------
+    // ---------- 3 Altar Square Pillar Sockets (front-left courtyard) ----------
     const altar = new T.Group();
-    altar.position.set(-1.25, 0.32, -1.78);
+    altar.position.set(-1.7, 0.14, 2.22);
     island.add(altar);
 
-    const altarDeck = new T.Mesh(new T.BoxGeometry(2.1, 0.16, 0.96), flatMat(0xe8dfd0));
-    altarDeck.receiveShadow = true; altarDeck.castShadow = true;
-    altar.add(altarDeck);
-
-    const archL = new T.Mesh(new T.BoxGeometry(0.15, 0.82, 0.15), flatMat(0xdf9584));
-    archL.position.set(-0.6, 0.46, -0.32); archL.castShadow = true;
-    const archR = new T.Mesh(new T.BoxGeometry(0.15, 0.82, 0.15), flatMat(0x669aa2));
-    archR.position.set(0.6, 0.46, -0.32); archR.castShadow = true;
-    const archTop = new T.Mesh(new T.BoxGeometry(1.46, 0.15, 0.18), flatMat(0xf4eadb));
-    archTop.position.set(0, 0.92, -0.32); archTop.castShadow = true;
-    altar.add(archL, archR, archTop);
-
     altarBeacon = new T.Mesh(
-      new T.OctahedronGeometry(0.22, 0),
-      new T.MeshStandardMaterial({ color: 0xffe492, emissive: 0xdf9e42, emissiveIntensity: 0.15, flatShading: true })
+      new T.OctahedronGeometry(0.18, 0),
+      new T.MeshStandardMaterial({ color: 0xffe492, emissive: 0xdf9e42, emissiveIntensity: 0.2, flatShading: true })
     );
-    altarBeacon.position.set(0, 1.38, -0.32);
+    altarBeacon.position.set(0, 0.85, 0.45);
     altar.add(altarBeacon);
 
     altarLight = new T.PointLight(0xffda7b, 0, 6);
-    altarLight.position.set(-1.25, 1.75, -2.05);
+    altarLight.position.set(-1.7, 1.2, 2.4);
     island.add(altarLight);
 
     const socketWorldPos = [];
     for (let i = 0; i < 3; i++) {
-      const sx = -0.6 + i * 0.6;
+      const sx = -0.62 + i * 0.62;
       const pad = new T.Mesh(
-        new T.BoxGeometry(0.4, 0.05, 0.4),
-        flatMat(0xd3c2ab, { emissive: 0xdf9e42, emissiveIntensity: 0.08 })
+        new T.BoxGeometry(0.42, 0.06, 0.42),
+        flatMat(0xd1c2ad, { emissive: 0xdf9e42, emissiveIntensity: 0.08 })
       );
-      pad.position.set(sx, 0.1, 0.14);
+      pad.position.set(sx, 0, 0);
       pad.receiveShadow = true;
       altar.add(pad);
       socketPads.push(pad);
-      socketWorldPos.push(new T.Vector3(-1.25 + sx, 0.88, -1.64));
+      socketWorldPos.push(new T.Vector3(-1.7 + sx, 0.54, 2.22));
     }
 
-    // ---------- Sea Tide Water Plane (driven by Moon!) ----------
-    waterMesh = new T.Mesh(
-      new T.BoxGeometry(6.35, 0.56, 6.35),
-      new T.MeshStandardMaterial({
-        color: 0x3fa4b8,
-        emissive: 0x103645,
-        emissiveIntensity: 0.25,
-        roughness: 0.16,
-        metalness: 0.08,
-        transparent: true,
-        opacity: 0.68,
-        flatShading: true,
-      })
-    );
-    waterMesh.position.set(0, -0.14, 0);
-    island.add(waterMesh);
+    // ---------- Movable Terrain Block A (controlled by LEFT BELL!) ----------
+    // At bellLeft=L -> rises high, revealing Pillar #2 hidden at island base underneath!
+    // At bellLeft=M -> aligns flush as stepping path leading straight to Shrine House doors!
+    leftLawnBlock = new T.Group();
+    leftLawnBlock.position.set(-1.45, -0.1, 0.42);
+    const lawnTop = new T.Mesh(new T.BoxGeometry(2.35, 0.55, 1.4), flatMat(0x8bc08b));
+    lawnTop.receiveShadow = true; lawnTop.castShadow = true;
+    const stoneStepA = new T.Mesh(new T.BoxGeometry(0.75, 0.08, 1.28), flatMat(0xebe3d6, { emissive: 0xdf9e42, emissiveIntensity: 0 }));
+    stoneStepA.position.set(-0.15, 0.3, 0);
+    pathGlowStrips.push(stoneStepA);
+    leftLawnBlock.add(lawnTop, stoneStepA);
+    island.add(leftLawnBlock);
 
-    // Hover Highlight Ring (only appears when cursor hovers a scalable object!)
+    // ---------- Movable Terrain Block B (controlled by RIGHT BELL!) ----------
+    // At bellRight=M -> aligns flush connecting front courtyard & left path to Shrine porch!
+    rightStepBlock = new T.Group();
+    rightStepBlock.position.set(-0.22, 0.4, 1.22);
+    const stepBase = new T.Mesh(new T.BoxGeometry(0.92, 0.48, 0.92), flatMat(0x95c391));
+    stepBase.receiveShadow = true; stepBase.castShadow = true;
+    const stoneStepB = new T.Mesh(new T.BoxGeometry(0.68, 0.08, 0.68), flatMat(0xebe3d6, { emissive: 0xdf9e42, emissiveIntensity: 0 }));
+    stoneStepB.position.y = 0.26;
+    pathGlowStrips.push(stoneStepB);
+    rightStepBlock.add(stepBase, stoneStepB);
+    island.add(rightStepBlock);
+
+    // ---------- Movable Back Wall Block behind Gong (controlled by RIGHT BELL = S -> reveals Turtle 🐢!) ----------
+    // Secret alcove recess behind gong mechanism (authentic Sakura Level 2-4 turtle spot!)
+    const turtleAlcove = new T.Mesh(new T.BoxGeometry(1.05, 0.14, 0.9), flatMat(0x5b6172));
+    turtleAlcove.position.set(1.65, -0.18, -2.35);
+    island.add(turtleAlcove);
+
+    turtleGroup = buildTurtleMesh();
+    turtleGroup.position.set(1.65, -0.1, -2.35);
+    turtleGroup.rotation.y = Math.PI; // facing outward toward back of island!
+    island.add(turtleGroup);
+
+    backWallBlock = new T.Mesh(new T.BoxGeometry(1.22, 1.15, 0.98), flatMat(0x8b92a3));
+    backWallBlock.position.set(1.65, 0.38, -2.35);
+    backWallBlock.castShadow = true;
+    backWallBlock.receiveShadow = true;
+    island.add(backWallBlock);
+
+    // ---------- Gong Mechanism Platform (controlled by BACK BELL = S -> lowers Gong onto Cymbal!) ----------
+    // Static Cymbal pedestal on island floor (x=1.65, z=-1.15)
+    const cymbalStand = new T.Mesh(new T.CylinderGeometry(0.18, 0.28, 0.42, 7), flatMat(0x8d553a));
+    cymbalStand.position.set(1.65, -0.02, -1.15);
+    cymbalStand.castShadow = true;
+    island.add(cymbalStand);
+
+    // Object: 🪙 CYMBAL (bottom brass disc)
+    const cymbalGroup = new T.Group();
+    const cymbalVisual = new T.Group();
+    const cymDisc = new T.Mesh(new T.CylinderGeometry(0.42, 0.46, 0.08, 12), flatMat(0xe8be5a, { metalness: 0.35, roughness: 0.4 }));
+    const cymKnob = new T.Mesh(new T.SphereGeometry(0.12, 8, 6), flatMat(0xf7d882, { metalness: 0.4 }));
+    cymKnob.position.y = 0.06;
+    cymDisc.castShadow = true;
+    cymbalVisual.add(cymDisc, cymKnob);
+    cymbalGroup.position.set(1.65, 0.24, -1.15);
+    cymbalGroup.add(cymbalVisual);
+    tagInteractive(cymbalGroup, "cymbal");
+    scene.add(cymbalGroup);
+    registerObj("cymbal", cymbalGroup, cymbalVisual, SCALES.cymbal[sizes.cymbal]);
+
+    // Movable Gong Overhead Frame (descends smoothly when bellBack = S!)
+    gongPlatform = new T.Group();
+    gongPlatform.position.set(1.65, 1.35, -1.15);
+    const gPostL = new T.Mesh(new T.BoxGeometry(0.12, 1.25, 0.12), flatMat(0xb84942));
+    gPostL.position.set(-0.68, 0.1, 0); gPostL.castShadow = true;
+    const gPostR = gPostL.clone(); gPostR.position.x = 0.68;
+    const gBeam = new T.Mesh(new T.BoxGeometry(1.58, 0.14, 0.16), flatMat(0xb84942));
+    gBeam.position.set(0, 0.72, 0); gBeam.castShadow = true;
+    gongPlatform.add(gPostL, gPostR, gBeam);
+    scene.add(gongPlatform);
+
+    // Object: 🥁 GONG (hanging inside movable gongPlatform!)
+    const gongGroup = new T.Group();
+    const gongVisual = new T.Group();
+    const gongDisc = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 0.1, 14), flatMat(0xf0bd4f, { metalness: 0.4, roughness: 0.35 }));
+    gongDisc.rotation.x = Math.PI / 2;
+    const gongBoss = new T.Mesh(new T.SphereGeometry(0.15, 8, 8), flatMat(0xffe188, { metalness: 0.45 }));
+    gongBoss.position.z = 0.06;
+    gongDisc.castShadow = true;
+    gongVisual.add(gongDisc, gongBoss);
+    gongGroup.position.set(0, 0.14, 0);
+    gongGroup.add(gongVisual);
+    tagInteractive(gongGroup, "gong");
+    gongPlatform.add(gongGroup);
+    registerObj("gong", gongGroup, gongVisual, SCALES.gong[sizes.gong]);
+
+    // ---------- Emerald Stone Dragon Statue (wakes & breathes fire at Sakura Tree!) ----------
+    const dragon = new T.Group();
+    dragon.position.set(0.88, 0.2, -0.35);
+    dragon.rotation.y = 0.48;
+    const dMat = flatMat(0x4b947a);
+    const dBelly = flatMat(0xe5c77e);
+    const dPed = new T.Mesh(new T.BoxGeometry(0.75, 0.32, 0.75), flatMat(0x7c8291));
+    dPed.position.y = 0.16; dPed.castShadow = true;
+    const dBody = new T.Mesh(new T.CylinderGeometry(0.2, 0.28, 0.95, 6), dMat);
+    dBody.position.set(0, 0.68, 0); dBody.castShadow = true;
+    const dHead = new T.Mesh(new T.BoxGeometry(0.36, 0.3, 0.48), dMat);
+    dHead.position.set(0, 1.18, 0.18); dHead.castShadow = true;
+    const dHornL = new T.Mesh(new T.ConeGeometry(0.05, 0.26, 4), dBelly);
+    dHornL.position.set(-0.12, 1.42, 0.06); dHornL.rotation.x = -0.3;
+    const dHornR = dHornL.clone(); dHornR.position.x = 0.12;
+    const eyeMat = new T.MeshBasicMaterial({ color: 0x263832 });
+    const dEyeL = new T.Mesh(new T.SphereGeometry(0.045, 6, 6), eyeMat.clone());
+    dEyeL.position.set(-0.14, 1.24, 0.36);
+    const dEyeR = new T.Mesh(new T.SphereGeometry(0.045, 6, 6), eyeMat.clone());
+    dEyeR.position.set(0.14, 1.24, 0.36);
+    dragonEyes = [dEyeL, dEyeR];
+    dragon.add(dPed, dBody, dHead, dHornL, dHornR, dEyeL, dEyeR);
+    island.add(dragon);
+    dragonMouthPos.set(1.06, 1.38, -0.05);
+
+    // ---------- Large Low-Poly Sakura Cherry Tree (burned by Dragon -> Pillar #1!) ----------
+    sakuraTree = new T.Group();
+    sakuraTree.position.set(1.85, 0.18, 1.35);
+    const barkMat = flatMat(0x6e4a3d);
+    const trunk = new T.Mesh(new T.CylinderGeometry(0.18, 0.28, 1.35, 6), barkMat);
+    trunk.position.y = 0.67; trunk.castShadow = true;
+    const branch1 = new T.Mesh(new T.CylinderGeometry(0.08, 0.14, 0.78, 5), barkMat);
+    branch1.position.set(0.32, 1.3, 0.12); branch1.rotation.z = -0.6;
+    const branch2 = new T.Mesh(new T.CylinderGeometry(0.08, 0.13, 0.75, 5), barkMat);
+    branch2.position.set(-0.32, 1.25, -0.15); branch2.rotation.z = 0.65;
+    sakuraTree.add(trunk, branch1, branch2);
+
+    const blossomMat1 = flatMat(0xffb8d0);
+    const blossomMat2 = flatMat(0xf493b8);
+    for (const [bx, by, bz, br, mat] of [
+      [0, 1.85, 0, 0.78, blossomMat1],
+      [0.62, 1.62, 0.22, 0.56, blossomMat2],
+      [-0.58, 1.58, -0.25, 0.58, blossomMat1],
+      [0.18, 1.56, -0.48, 0.5, blossomMat2],
+      [-0.18, 1.66, 0.45, 0.52, blossomMat1],
+    ]) {
+      const puff = new T.Mesh(new T.IcosahedronGeometry(br, 1), mat);
+      puff.position.set(bx, by, bz); puff.castShadow = true;
+      sakuraTree.add(puff);
+    }
+    island.add(sakuraTree);
+
+    // ---------- 3 Hanging Bronze Bells (Back / Left / Right — authentic Sakura terrain controls!) ----------
+    const bBack = buildBellMesh(0xb84942, 0xc79248); // Crimson frame -> Gong platform
+    bBack.group.position.set(0.22, 0.36, -2.55);
+    tagInteractive(bBack.group, "bellBack");
+    scene.add(bBack.group);
+    registerObj("bellBack", bBack.group, bBack.visual, SCALES.bellBack[sizes.bellBack]);
+
+    const bLeft = buildBellMesh(0x528f78, 0xd4a455); // Jade frame -> Left front lawn
+    bLeft.group.position.set(-2.55, 0.12, 1.02);
+    bLeft.group.rotation.y = Math.PI / 2;
+    tagInteractive(bLeft.group, "bellLeft");
+    scene.add(bLeft.group);
+    registerObj("bellLeft", bLeft.group, bLeft.visual, SCALES.bellLeft[sizes.bellLeft]);
+
+    const bRight = buildBellMesh(0x5d7ca6, 0xd4a455); // Indigo frame -> Right step + Back wall turtle
+    bRight.group.position.set(2.55, 0.18, 0.18);
+    bRight.group.rotation.y = Math.PI / 2;
+    tagInteractive(bRight.group, "bellRight");
+    scene.add(bRight.group);
+    registerObj("bellRight", bRight.group, bRight.visual, SCALES.bellRight[sizes.bellRight]);
+
+    // Hover Highlight Ring
     hoverRing = new T.Mesh(
-      new T.RingGeometry(0.68, 0.8, 24),
-      new T.MeshBasicMaterial({ color: 0xf7ca6a, side: T.DoubleSide, transparent: true, opacity: 0.88 })
+      new T.RingGeometry(0.54, 0.66, 22),
+      new T.MeshBasicMaterial({ color: 0xffd27a, side: T.DoubleSide, transparent: true, opacity: 0.9 })
     );
     hoverRing.rotation.x = -Math.PI / 2;
     hoverRing.visible = false;
     scene.add(hoverRing);
 
-    // ---------- Object 1: 🌙 SILVER CRATERED MOON + HIDDEN TURTLE ON ITS BACK SIDE! ----------
-    const moonGroup = new T.Group();
-    const moonVisual = new T.Group();
-    const moonBody = new T.Mesh(
-      new T.IcosahedronGeometry(0.68, 1),
-      flatMat(0xe4eaf4, { emissive: 0x8ea6cc, emissiveIntensity: 0.28, roughness: 0.85 })
-    );
-    moonVisual.add(moonBody);
-
-    const craterMat = flatMat(0xa5b1c5);
-    for (const [cx, cy, cz, cr] of [
-      [0.34, 0.22, 0.48, 0.15],
-      [-0.28, -0.18, 0.54, 0.19],
-      [0.14, 0.42, -0.35, 0.14],
-      [-0.44, 0.24, -0.28, 0.16],
-    ]) {
-      const c = new T.Mesh(new T.IcosahedronGeometry(cr, 0), craterMat);
-      c.position.set(cx, cy, cz);
-      moonVisual.add(c);
-    }
-
-    // Authentic Sizeable Level 1-2 (Seaside) Hidden Turtle clinging to the BACK side of the Moon!
-    turtleGroup = buildTurtleMesh();
-    turtleGroup.position.set(-0.34, -0.04, -0.56);
-    turtleGroup.rotation.set(-Math.PI / 2, 0.2, 0.48);
-    moonVisual.add(turtleGroup);
-
-    moonGroup.position.set(3.05, 3.15, -1.55);
-    moonGroup.add(moonVisual);
-    tagInteractive(moonGroup, "moon", true); // preserve turtle's pickType!
-    scene.add(moonGroup);
-    registerObj("moon", moonGroup, moonVisual, SCALES.moon[sizes.moon]);
-
-    // ---------- Object 2: 🐚 CLAM SHELL (Pearl FIXED on bottom shell!) ----------
-    const clamGroup = new T.Group();
-    const clamVisual = new T.Group();
-    const shellMat = flatMat(0xf0b1ac);
-    const bottomShell = new T.Mesh(new T.CylinderGeometry(0.56, 0.42, 0.18, 7), shellMat);
-    bottomShell.position.y = 0.09;
-    bottomShell.castShadow = true;
-    bottomShell.receiveShadow = true;
-    clamVisual.add(bottomShell);
-
-    // Pearl properly nestled on the BOTTOM shell!
-    const pearl = new T.Mesh(
-      new T.SphereGeometry(0.14, 10, 10),
-      new T.MeshStandardMaterial({ color: 0xfff8f0, emissive: 0xffe0c4, emissiveIntensity: 0.25, roughness: 0.25 })
-    );
-    pearl.position.set(0, 0.22, 0.02);
-    clamVisual.add(pearl);
-
-    clamTopPivot = new T.Group();
-    clamTopPivot.position.set(0, 0.18, -0.42);
-    const topShell = new T.Mesh(new T.CylinderGeometry(0.4, 0.56, 0.2, 7), shellMat);
-    topShell.position.set(0, 0.1, 0.42);
-    topShell.castShadow = true;
-    clamTopPivot.add(topShell);
-    clamVisual.add(clamTopPivot);
-
-    clamGroup.position.set(-2.05, -0.21, 1.55);
-    clamGroup.rotation.y = 0.65;
-    clamGroup.add(clamVisual);
-    tagInteractive(clamGroup, "clam");
-    scene.add(clamGroup);
-    registerObj("clam", clamGroup, clamVisual, SCALES.clam[sizes.clam]);
-
-    // ---------- Object 3: 🌴 PALM TREE ----------
-    const palmGroup = new T.Group();
-    const palmVisual = new T.Group();
-    const trunkMat = flatMat(0x9a6b4e);
-    for (let i = 0; i < 4; i++) {
-      const seg = new T.Mesh(new T.CylinderGeometry(0.12 - i * 0.015, 0.15 - i * 0.015, 0.48, 6), trunkMat);
-      seg.position.set(i * 0.07, 0.24 + i * 0.42, 0);
-      seg.rotation.z = -0.09 * i;
-      seg.castShadow = true;
-      palmVisual.add(seg);
-    }
-    const frondMat = flatMat(0x4f9973);
-    for (let i = 0; i < 6; i++) {
-      const ang = (Math.PI * 2 * i) / 6;
-      const frond = new T.Mesh(new T.ConeGeometry(0.24, 0.94, 4), frondMat);
-      frond.position.set(0.22 + Math.cos(ang) * 0.42, 1.82, Math.sin(ang) * 0.42);
-      frond.rotation.z = -Math.PI / 2.6;
-      frond.rotation.y = -ang;
-      frond.castShadow = true;
-      palmVisual.add(frond);
-    }
-    palmGroup.position.set(-1.55, 0.28, -0.22);
-    palmGroup.add(palmVisual);
-    tagInteractive(palmGroup, "palm");
-    scene.add(palmGroup);
-    registerObj("palm", palmGroup, palmVisual, SCALES.palm[sizes.palm]);
-
-    // ---------- Object 4: ☁️ CLOUD (evaporated from oasis) ----------
-    const cloudGroup = new T.Group();
-    const cloudVisual = new T.Group();
-    const cloudMat = flatMat(0xf5f9ff, { emissive: 0x3b4d68, emissiveIntensity: 0.15 });
-    for (const [cx, cy, cz, cr] of [
-      [0, 0.1, 0, 0.48],
-      [-0.42, -0.04, 0.06, 0.36],
-      [0.42, -0.02, -0.04, 0.38],
-      [0.12, 0.02, 0.32, 0.3],
-    ]) {
-      const puff = new T.Mesh(new T.IcosahedronGeometry(cr, 1), cloudMat);
-      puff.position.set(cx, cy, cz);
-      puff.castShadow = true;
-      cloudVisual.add(puff);
-    }
-    cloudGroup.position.set(0.32, 2.52, -0.82);
-    cloudGroup.add(cloudVisual);
-    tagInteractive(cloudGroup, "cloud");
-    scene.add(cloudGroup);
-    registerObj("cloud", cloudGroup, cloudVisual, 0.001);
-
-    // Sand Mound on right cliff
-    sandPile = new T.Mesh(new T.ConeGeometry(0.86, 0.85, 7), flatMat(0xe8cb96));
-    sandPile.position.set(1.5, 0.82, -1.0);
-    sandPile.castShadow = true;
-    sandPile.receiveShadow = true;
-    island.add(sandPile);
-
-    // ---------- Object 5: ⛵ SHIPWRECK BOAT ----------
-    const boatGroup = new T.Group();
-    const boatVisual = new T.Group();
-    const hull = new T.Mesh(new T.BoxGeometry(1.32, 0.38, 0.7), flatMat(0x9a6448));
-    hull.position.y = 0.22; hull.castShadow = true;
-    boatVisual.add(hull);
-    const bow = new T.Mesh(new T.ConeGeometry(0.45, 0.54, 4), flatMat(0x845238));
-    bow.rotation.z = -Math.PI / 2; bow.rotation.x = Math.PI / 4;
-    bow.position.set(0.9, 0.22, 0); bow.castShadow = true;
-    boatVisual.add(bow);
-    const mast = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 1.22, 6), flatMat(0x6c432e));
-    mast.position.set(0.05, 0.88, 0); mast.castShadow = true;
-    boatVisual.add(mast);
-    const sail = new T.Mesh(new T.BoxGeometry(0.05, 0.7, 0.56), flatMat(0xfdf7eb));
-    sail.position.set(0.12, 1.0, 0); sail.rotation.y = 0.22; sail.castShadow = true;
-    boatVisual.add(sail);
-
-    boatGroup.position.set(1.35, -0.22, 1.42);
-    boatGroup.rotation.set(0.08, -0.52, 0.16);
-    boatGroup.add(boatVisual);
-    tagInteractive(boatGroup, "boat");
-    scene.add(boatGroup);
-    registerObj("boat", boatGroup, boatVisual, SCALES.boat[sizes.boat]);
-
-    // ---------- Object 6: 🧰 BOUND CHEST (100% hidden until Low Tide + Boat shrunk to S, then scale Chest -> L to open!) ----------
-    const chestGroup = new T.Group();
-    const chestVisual = new T.Group();
-    const chestBase = new T.Mesh(new T.BoxGeometry(0.56, 0.3, 0.4), flatMat(0x8c5a3a));
-    chestBase.position.y = 0.15; chestBase.castShadow = true;
-    chestVisual.add(chestBase);
-    const chestBand = new T.Mesh(new T.BoxGeometry(0.58, 0.08, 0.42), flatMat(0xe5b14e));
-    chestBand.position.y = 0.24;
-    chestVisual.add(chestBand);
-    chestLidPivot = new T.Group();
-    chestLidPivot.position.set(0, 0.3, -0.2);
-    const chestLid = new T.Mesh(new T.BoxGeometry(0.56, 0.14, 0.4), flatMat(0xa36d47));
-    chestLid.position.set(0, 0.07, 0.2); chestLid.castShadow = true;
-    chestLidPivot.add(chestLid);
-    chestVisual.add(chestLidPivot);
-
-    chestGroup.position.set(1.22, -0.2, 1.38);
-    chestGroup.add(chestVisual);
-    chestGroup.visible = false;
-    tagInteractive(chestGroup, "chest");
-    scene.add(chestGroup);
-    registerObj("chest", chestGroup, chestVisual, 0.001);
-
-    // ---------- 3 Collectible Pillars ----------
-    createPillar("p1", new T.Vector3(-2.05, 0.48, 1.55), socketWorldPos[0], 0x9decf5);
-    createPillar("p2", new T.Vector3(1.5, 0.85, -1.0), socketWorldPos[1], 0xaef2c2);
-    createPillar("p3", new T.Vector3(1.22, 0.56, 1.38), socketWorldPos[2], 0xffe28f);
+    // ---------- 3 Collectible Pillars (authentic Sakura locations!) ----------
+    // Pillar #1: Inside burned Sakura Tree
+    createPillar("p1", new T.Vector3(1.85, 0.72, 1.35), socketWorldPos[0], 0xffb3cf);
+    // Pillar #2: Under lifted Left Front Lawn block at island base
+    createPillar("p2", new T.Vector3(-1.45, 0.16, 0.42), socketWorldPos[1], 0x9decf5);
+    // Pillar #3: Inside Japanese Shrine House behind sliding Shoji doors
+    createPillar("p3", new T.Vector3(-1.62, 1.05, -1.55), socketWorldPos[2], 0xffe28f);
   }
 
   function createPillar(id, homePos, socketPos, accentHex) {
     const g = new T.Group();
     const body = new T.Mesh(
-      new T.CylinderGeometry(0.13, 0.16, 0.72, 6),
+      new T.CylinderGeometry(0.13, 0.16, 0.7, 6),
       flatMat(0xfdf8ef, { emissive: accentHex, emissiveIntensity: 0.38 })
     );
     body.castShadow = true;
     g.add(body);
     const cap = new T.Mesh(new T.OctahedronGeometry(0.14, 0), new T.MeshBasicMaterial({ color: accentHex }));
-    cap.position.y = 0.48;
+    cap.position.y = 0.46;
     g.add(cap);
     const hit = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 1.0, 6), new T.MeshBasicMaterial({ visible: false }));
     g.add(hit);
@@ -627,13 +576,11 @@ window.SizeablePuzzle = (function () {
       ch.userData.pillarId = id;
     });
     scene.add(g);
-
     pillarObjs[id] = { group: g, homePos: homePos.clone(), socketPos: socketPos.clone(), flyT: 0, flying: false, accentHex };
   }
 
-  function tagInteractive(group, id, keepExisting = false) {
+  function tagInteractive(group, id) {
     group.traverse((ch) => {
-      if (keepExisting && ch.userData.pickType) return;
       ch.userData.pickType = "object";
       ch.userData.objId = id;
     });
@@ -649,17 +596,14 @@ window.SizeablePuzzle = (function () {
     polar += (targetPolar - polar) * lerpFactor;
     camera.position.set(
       CAM_RADIUS * Math.sin(polar) * Math.sin(azimuth),
-      CAM_RADIUS * Math.cos(polar) + 0.55,
+      CAM_RADIUS * Math.cos(polar) + 0.65,
       CAM_RADIUS * Math.sin(polar) * Math.cos(azimuth)
     );
-    camera.lookAt(0, 0.35, 0);
+    camera.lookAt(0, 0.4, 0);
   }
 
   function scaleObject(id, delta) {
     if (!id || !SCALES[id]) return;
-    if (id === "cloud" && !isCloudSpawned()) return;
-    if (id === "chest" && !isChestActive()) return;
-
     const cur = sizes[id];
     const next = Math.max(0, Math.min(2, cur + delta));
     if (next === cur) return;
@@ -667,27 +611,16 @@ window.SizeablePuzzle = (function () {
     sizes[id] = next;
     const entry = objGroups[id];
     entry.squash = delta > 0 ? 0.34 : -0.32;
-    spawnBurst(entry.group.position.clone().add(new T.Vector3(0, 0.35, 0)), delta > 0 ? 0xffe49c : 0x9ce2ee, 9, 1.3);
+    const wp = new T.Vector3();
+    entry.visual.getWorldPosition(wp);
+    spawnBurst(wp, delta > 0 ? 0xffe49c : 0xffb7d1, 9, 1.3);
     window.ChimeAudio.sizeablePop(delta > 0);
 
-    // Pop out the bound Treasure Chest ONLY when Low Tide + Boat reaches S!
-    if (id === "boat" && next === 0 && isLowTide() && !chestRevealed) {
-      chestRevealed = true;
-      sizes.chest = 0;
-      objGroups.chest.squash = 0.45;
-      spawnBurst(objGroups.chest.group.position.clone().add(new T.Vector3(0, 0.3, 0)), 0xffe08a, 14, 1.6);
-      window.ChimeAudio.tap(6);
-    }
-    // Also reveal chest if boat was already S and player drains the tide afterward!
-    if (id === "moon" && next === 0 && sizes.boat === 0 && !chestRevealed) {
-      chestRevealed = true;
-      sizes.chest = 0;
-      objGroups.chest.squash = 0.45;
-      spawnBurst(objGroups.chest.group.position.clone().add(new T.Vector3(0, 0.3, 0)), 0xffe08a, 14, 1.6);
-    }
-
-    if (id === "palm" && next === 0) {
-      spawnBurst(objGroups.cloud.group.position, 0xffffff, 12, 1.5);
+    // Check Dragon Awakening (Gong L + Cymbal L + Back Bell S)!
+    if (!dragonFired && sizes.gong === 2 && sizes.cymbal === 2 && sizes.bellBack === 0) {
+      dragonFired = true;
+      spawnBurst(new T.Vector3(1.65, 0.72, -1.15), 0xffe178, 18, 2.0);
+      window.ChimeAudio.gem();
     }
     updateHoverPill();
   }
@@ -713,10 +646,10 @@ window.SizeablePuzzle = (function () {
   function collectTurtle() {
     if (turtleFound) return;
     turtleFound = true;
-    turtleVanishT = 0.01; // trigger authentic Sizeable pop-and-disappear animation!
-    const worldPos = new T.Vector3();
-    turtleGroup.getWorldPosition(worldPos);
-    spawnBurst(worldPos, 0x6ce3a5, 18, 2.0);
+    turtleVanishT = 0.01;
+    const wp = new T.Vector3();
+    turtleGroup.getWorldPosition(wp);
+    spawnBurst(wp, 0x6ce3a5, 18, 2.0);
     window.ChimeAudio.turtle();
     syncCounters();
     if (onTurtleCb) onTurtleCb();
@@ -763,11 +696,9 @@ window.SizeablePuzzle = (function () {
         const p = pillarObjs[ud.pillarId];
         if (p && p.group.visible && !pillarsFound[ud.pillarId]) return { type: "pillar", id: ud.pillarId };
       } else if (ud.pickType === "turtle") {
-        if (!turtleFound && turtleGroup.visible) return { type: "turtle" };
+        if (!turtleFound && turtleGroup.visible && isTurtleWallLowered()) return { type: "turtle" };
         continue;
       } else if (ud.pickType === "object") {
-        if (ud.objId === "cloud" && !isCloudSpawned()) continue;
-        if (ud.objId === "chest" && !isChestActive()) continue;
         return { type: "object", id: ud.objId };
       }
     }
@@ -782,109 +713,100 @@ window.SizeablePuzzle = (function () {
 
     updateCamera(Math.min(1, dt * 8.5));
 
-    // 1. Damped elastic scaling for all objects
+    // 1. Drifting cherry blossom petals
+    for (const pt of petals) {
+      pt.mesh.position.y -= pt.vy * dt;
+      pt.mesh.position.x += Math.sin(time * pt.sway + pt.phase) * 0.28 * dt;
+      pt.mesh.rotation.x += dt * 1.1;
+      pt.mesh.rotation.z += dt * 0.85;
+      if (pt.mesh.position.y < -1.8) {
+        pt.mesh.position.y = 4.6 + Math.random() * 1.2;
+        pt.mesh.position.x = (Math.random() - 0.5) * 8.5;
+        pt.mesh.position.z = (Math.random() - 0.5) * 8.5;
+      }
+    }
+
+    // 2. Elastic scaling for Gong, Cymbal, and 3 Bronze Bells
     for (const id of Object.keys(SCALES)) {
       const entry = objGroups[id];
-      const hidden = (id === "cloud" && !isCloudSpawned()) || (id === "chest" && !isChestActive());
-      const target = hidden ? 0.001 : SCALES[id][sizes[id]];
-
+      const target = SCALES[id][sizes[id]];
       const force = (target - entry.curScale) * 145;
       entry.vel = (entry.vel + force * dt) * Math.exp(-10.5 * dt);
-      entry.curScale = Math.max(0.001, entry.curScale + entry.vel * dt);
+      entry.curScale = Math.max(0.05, entry.curScale + entry.vel * dt);
       entry.squash *= Math.exp(-9 * dt);
-
-      const sy = entry.curScale * (1 + entry.squash * 0.34);
-      const sxz = entry.curScale * (1 - entry.squash * 0.17);
+      const sy = entry.curScale * (1 + entry.squash * 0.32);
+      const sxz = entry.curScale * (1 - entry.squash * 0.16);
       entry.visual.scale.set(sxz, sy, sxz);
-
-      if (id === "moon") {
-        entry.group.position.y = 3.15 + Math.sin(time * 1.2) * 0.1;
-      } else if (id === "cloud") {
-        entry.group.visible = entry.curScale > 0.025;
-        entry.group.position.y = 2.52 + Math.sin(time * 1.6 + 1) * 0.09;
-      } else if (id === "chest") {
-        entry.group.visible = entry.curScale > 0.025;
-      } else if (id === "boat") {
-        // Sunken shipwreck rests tilted on the seabed (NOT floating on water!); shifts aside when shrunk at low tide
-        const targetX = isChestActive() && sizes.boat === 0 ? 2.15 : 1.35;
-        entry.group.position.x += (targetX - entry.group.position.x) * Math.min(1, dt * 6);
-        entry.group.position.y = -0.22;
-      }
     }
 
-    // Vanishing turtle pop-out animation (authentic Sizeable: disappears once clicked!)
-    if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
-      turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
-      const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
-      turtleGroup.scale.setScalar(s);
-      turtleGroup.rotation.z += dt * 10;
-      if (turtleVanishT >= 1) {
-        turtleGroup.visible = false;
-      }
-    }
-
-    // 2. Hover Highlight Ring
+    // 3. Hover ring
     if (hoveredObj && objGroups[hoveredObj]) {
-      const targetObj = objGroups[hoveredObj];
-      hoverRing.visible = targetObj.group.visible;
-      hoverRing.position.set(
-        targetObj.group.position.x,
-        hoveredObj === "moon" || hoveredObj === "cloud"
-          ? targetObj.group.position.y - 0.88
-          : targetObj.group.position.y + 0.06,
-        targetObj.group.position.z
-      );
-      hoverRing.scale.setScalar(0.82 + targetObj.curScale * 0.44 + Math.sin(time * 5) * 0.035);
+      const wp = new T.Vector3();
+      objGroups[hoveredObj].visual.getWorldPosition(wp);
+      hoverRing.visible = true;
+      hoverRing.position.set(wp.x, wp.y - 0.38, wp.z);
+      hoverRing.scale.setScalar(0.75 + objGroups[hoveredObj].curScale * 0.35 + Math.sin(time * 5) * 0.03);
     } else {
       hoverRing.visible = false;
     }
 
-    // 3. Tide height
-    const targetWaterY = sizes.moon === 2 ? -0.13 : sizes.moon === 1 ? -0.44 : -0.84;
-    waterMesh.position.y += (targetWaterY + Math.sin(time * 2) * 0.022 - waterMesh.position.y) * Math.min(1, dt * 4.5);
+    // 4. Three Bells smoothly elevate/lower island terrain blocks!
+    const lerp = Math.min(1, dt * 5.2);
+    // Back Bell controls Gong Overhead Platform (S = 0.72 strikes Cymbal!, M = 1.15, L = 1.55)
+    const gongTargetY = [0.74, 1.15, 1.56][sizes.bellBack];
+    gongPlatform.position.y += (gongTargetY - gongPlatform.position.y) * lerp;
 
-    // 4. Oasis pond ripples & evaporation steam animation!
-    const evaporating = isCloudSpawned();
-    const targetOasisScale = evaporating ? 0.02 : 1;
-    const os = oasisWater.scale.x + (targetOasisScale - oasisWater.scale.x) * Math.min(1, dt * 2.8);
-    oasisWater.scale.set(os, 1, os);
-    oasisWater.visible = os > 0.04;
-    if (!evaporating) {
-      const r1 = 0.75 + ((time * 0.55) % 1) * 0.8;
-      oasisRipple1.scale.setScalar(r1);
-      oasisRipple1.material.opacity = (1 - ((time * 0.55) % 1)) * 0.55;
-      const r2 = 0.75 + (((time * 0.55) + 0.5) % 1) * 0.8;
-      oasisRipple2.scale.setScalar(r2);
-      oasisRipple2.material.opacity = (1 - (((time * 0.55) + 0.5) % 1)) * 0.45;
-    } else {
-      steamTimer += dt;
-      if (steamTimer > 0.14) {
-        steamTimer = 0;
-        spawnSteamPuff();
+    // Left Bell controls Front Lawn Block (S = -0.18 low, M = 0.22 aligned with house porch!, L = 1.38 lifted revealing Pillar #2!)
+    const leftTargetY = [-0.18, 0.22, 1.38][sizes.bellLeft];
+    leftLawnBlock.position.y += (leftTargetY - leftLawnBlock.position.y) * lerp;
+
+    // Right Bell controls Stepping Block B (S = -0.25, M = 0.22 aligned!, L = 0.65) AND Back Turtle Wall (S = -0.78 lowered!)
+    const rightStepTargetY = [-0.24, 0.22, 0.66][sizes.bellRight];
+    rightStepBlock.position.y += (rightStepTargetY - rightStepBlock.position.y) * lerp;
+
+    const wallTargetY = sizes.bellRight === 0 ? -0.76 : 0.38;
+    backWallBlock.position.y += (wallTargetY - backWallBlock.position.y) * lerp;
+
+    // 5. Dragon Fire Breath & Sakura Tree Burn Animation!
+    if (dragonFired) {
+      dragonEyes.forEach((e) => e.material.color.setHex(0xffcb47));
+      if (treeBurnProgress < 1) {
+        treeBurnProgress = Math.min(1, treeBurnProgress + dt * 0.85);
+        fireTimer += dt;
+        if (fireTimer > 0.055) {
+          fireTimer = 0;
+          spawnFireParticle();
+        }
+        const s = Math.max(0.001, 1 - treeBurnProgress);
+        sakuraTree.scale.set(s, s * (1 + treeBurnProgress * 0.2), s);
+        sakuraTree.visible = s > 0.02;
       }
     }
 
-    // 5. Cloud wind-blowing stream animation when Cloud = L!
-    if (isSandBlown()) {
-      windTimer += dt;
-      if (windTimer > 0.12) {
-        windTimer = 0;
-        spawnWindGust();
-      }
+    // 6. Japanese House Shoji Sliding Doors open when stone pathway connects (bellLeft=M & bellRight=M)!
+    const aligned = isPathAligned();
+    const targetDoorOffset = aligned ? 0.62 : 0;
+    doorLeft.position.x += (-0.44 - targetDoorOffset - doorLeft.position.x) * lerp;
+    doorRight.position.x += (0.44 + targetDoorOffset - doorRight.position.x) * lerp;
+    pathGlowStrips.forEach((st) => {
+      st.material.emissiveIntensity += ((aligned ? 0.52 : 0) - st.material.emissiveIntensity) * lerp;
+    });
+
+    // 7. Vanishing Hidden Turtle pop-out animation (authentic Sizeable!)
+    if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
+      turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
+      const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
+      turtleGroup.scale.setScalar(s);
+      turtleGroup.rotation.y += dt * 10;
+      if (turtleVanishT >= 1) turtleGroup.visible = false;
     }
 
-    // 6. Clam top shell hinge, Sand mound erosion, Chest lid opening
-    clamTopPivot.rotation.x += ((isClamOpen() ? -1.18 : 0) - clamTopPivot.rotation.x) * Math.min(1, dt * 7);
-
-    const targetSand = isSandBlown() ? 0.001 : 1;
-    const ss = sandPile.scale.x + (targetSand - sandPile.scale.x) * Math.min(1, dt * 3.2);
-    sandPile.scale.set(ss, ss, ss);
-    sandPile.visible = ss > 0.02;
-
-    chestLidPivot.rotation.x += ((isChestOpen() ? -1.35 : 0) - chestLidPivot.rotation.x) * Math.min(1, dt * 7);
-
-    // 7. Pillars reveal & flight
-    const revealMap = { p1: isClamOpen(), p2: isSandBlown() && ss < 0.25, p3: isChestOpen() };
+    // 8. Pillars Reveal & Flight
+    const revealMap = {
+      p1: dragonFired && treeBurnProgress > 0.72,
+      p2: isFrontLawnLifted() && leftLawnBlock.position.y > 0.85,
+      p3: aligned,
+    };
     for (const [id, p] of Object.entries(pillarObjs)) {
       if (pillarsFound[id]) {
         p.group.visible = true;
@@ -904,23 +826,23 @@ window.SizeablePuzzle = (function () {
       } else {
         p.group.visible = revealMap[id];
         if (p.group.visible) {
-          p.group.position.y = p.homePos.y + Math.sin(time * 3.2) * 0.1;
+          p.group.position.y = p.homePos.y + Math.sin(time * 3.2) * 0.08;
           p.group.rotation.y += dt * 1.4;
         }
       }
     }
 
-    // 8. Altar Beacon
+    // 9. Altar Beacon
     const pc = pillarCount();
     altarBeacon.rotation.y += dt * (0.6 + pc * 0.8);
-    altarBeacon.position.y = 1.38 + Math.sin(time * 2.5) * 0.08;
-    altarBeacon.material.emissiveIntensity = pc === 3 ? 0.95 : 0.18 + pc * 0.2;
+    altarBeacon.position.y = 0.85 + Math.sin(time * 2.5) * 0.07;
+    altarBeacon.material.emissiveIntensity = pc === 3 ? 0.95 : 0.18 + pc * 0.22;
     altarLight.intensity = pc === 3 ? 2.4 : pc * 0.55;
     socketPads.forEach((pad, idx) => {
       pad.material.emissiveIntensity = pillarsFound[`p${idx + 1}`] ? 0.65 : 0.06;
     });
 
-    // 9. Particles & Wind Streaks
+    // 10. Burst & Fire Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.life += dt;
@@ -933,20 +855,7 @@ window.SizeablePuzzle = (function () {
       pt.mesh.position.addScaledVector(pt.vel, dt);
       const frac = 1 - pt.life / pt.maxLife;
       pt.mesh.scale.setScalar(Math.max(0.05, frac));
-      pt.mesh.material.opacity = frac * 0.85;
-    }
-
-    for (let i = windStreaks.length - 1; i >= 0; i--) {
-      const ws = windStreaks[i];
-      ws.life += dt;
-      if (ws.life >= ws.maxLife) {
-        scene.remove(ws.mesh);
-        windStreaks.splice(i, 1);
-        continue;
-      }
-      ws.mesh.position.addScaledVector(ws.vel, dt);
-      const frac = 1 - ws.life / ws.maxLife;
-      ws.mesh.material.opacity = Math.sin(frac * Math.PI) * 0.72;
+      pt.mesh.material.opacity = frac * 0.9;
     }
 
     renderer.render(scene, camera);
@@ -968,28 +877,19 @@ window.SizeablePuzzle = (function () {
     const hl = document.getElementById("sizeableHintLine");
     let msg = "";
     if (!pillarsFound.p1) {
-      targetAzimuth = -0.5;
-      msg = "提示：把光标移到左侧海岸的贝壳上，滚轮放大试试。";
-    } else if (!isCloudSpawned()) {
-      targetAzimuth = 0.52;
-      msg = "提示：把绿洲水坑旁的棕榈树缩小，看看水坑会发生什么。";
+      targetAzimuth = 0.95;
+      msg = "提示：把铜锣和铙钹都放大到 L，再把后方红色架子的铜钟缩小到 S，让锣钹相撞唤醒石龙！";
     } else if (!pillarsFound.p2) {
-      targetAzimuth = 0.82;
-      msg = "提示：把蒸发升起的浮云放大，吹散悬崖上的沙堆。";
-    } else if (!isLowTide()) {
-      targetAzimuth = 0.66;
-      msg = "提示：把夜空里的月亮缩小，让海湾退潮。";
-    } else if (!chestRevealed) {
-      targetAzimuth = 0.72;
-      msg = "提示：退潮后把沉船缩到最小，船底会掉出藏着的东西。";
+      targetAzimuth = -0.62;
+      msg = "提示：把左侧绿色钟架上的铜钟放大到 L，升起屋前草坪石台看看底部。";
     } else if (!pillarsFound.p3) {
-      targetAzimuth = 0.72;
-      msg = "提示：把刚掉出来的宝箱放大打开它！";
+      targetAzimuth = 0.45;
+      msg = "提示：把左侧和右侧两口铜钟都调到中等大小 M，把门前的石阶接平即可打开和风屋社移门！";
     } else if (!turtleFound) {
-      targetAzimuth = -2.25;
-      msg = "彩蛋提示：旋转视角绕到月亮背面看看 🐢";
+      targetAzimuth = Math.PI - 0.35;
+      msg = "彩蛋提示：把右侧蓝色钟架上的铜钟缩小到 S，旋转到岛屿背面看看锣架后方的暗墙 🐢";
     } else {
-      msg = "✦ 全部三根光柱和月球背面的小乌龟都找到啦！";
+      msg = "✦ Sakura 樱花岛三根光柱与墙后小乌龟已全部收集！";
     }
     if (hl) {
       hl.textContent = msg;
@@ -999,8 +899,14 @@ window.SizeablePuzzle = (function () {
   }
 
   function reset(alsoResetTurtle = false) {
-    sizes = { moon: 2, clam: 0, palm: 2, cloud: 0, boat: 2, chest: 0 };
-    chestRevealed = false;
+    sizes = { gong: 0, cymbal: 0, bellBack: 2, bellLeft: 0, bellRight: 2 };
+    dragonFired = false;
+    treeBurnProgress = 0;
+    if (sakuraTree) {
+      sakuraTree.visible = true;
+      sakuraTree.scale.setScalar(1);
+    }
+    dragonEyes.forEach((e) => e.material.color.setHex(0x263832));
     pillarsFound = { p1: false, p2: false, p3: false };
     solved = false;
     if (alsoResetTurtle && turtleGroup) {
@@ -1008,7 +914,7 @@ window.SizeablePuzzle = (function () {
       turtleVanishT = 0;
       turtleGroup.visible = true;
       turtleGroup.scale.setScalar(1);
-      turtleGroup.rotation.set(-Math.PI / 2, 0.2, 0.48);
+      turtleGroup.rotation.set(0, Math.PI, 0);
     }
     for (const p of Object.values(pillarObjs)) {
       p.flying = false;
@@ -1022,8 +928,10 @@ window.SizeablePuzzle = (function () {
   }
 
   function forceSolveVisual() {
-    sizes = { moon: 0, clam: 2, palm: 0, cloud: 2, boat: 0, chest: 2 };
-    chestRevealed = true;
+    sizes = { gong: 2, cymbal: 2, bellBack: 0, bellLeft: 1, bellRight: 1 };
+    dragonFired = true;
+    treeBurnProgress = 1;
+    if (sakuraTree) sakuraTree.visible = false;
     pillarsFound = { p1: true, p2: true, p3: true };
     solved = true;
     for (const p of Object.values(pillarObjs)) {
@@ -1051,7 +959,7 @@ window.SizeablePuzzle = (function () {
       renderer.shadowMap.type = T.PCFSoftShadowMap;
       renderer.outputColorSpace = T.SRGBColorSpace;
       renderer.toneMapping = T.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.05;
+      renderer.toneMappingExposure = 1.06;
 
       buildScene();
       if (turtleFound && turtleGroup) {
@@ -1064,7 +972,6 @@ window.SizeablePuzzle = (function () {
       if (solved) forceSolveVisual();
       else syncCounters();
 
-      // Hover detection under cursor (no "select first" step!)
       canvas.addEventListener("pointermove", (e) => {
         if (isDragging) {
           const dx = e.clientX - prevX;
@@ -1073,7 +980,7 @@ window.SizeablePuzzle = (function () {
           prevY = e.clientY;
           dragMoved += Math.hypot(dx, dy);
           targetAzimuth -= dx * 0.0085;
-          targetPolar = Math.max(0.42, Math.min(1.38, targetPolar - dy * 0.0055));
+          targetPolar = Math.max(0.45, Math.min(1.36, targetPolar - dy * 0.0055));
           return;
         }
         const hit = raycastAt(e);
@@ -1108,14 +1015,12 @@ window.SizeablePuzzle = (function () {
           if (hit.type === "pillar") collectPillar(hit.id);
           else if (hit.type === "turtle") collectTurtle();
           else if (hit.type === "object" && e.pointerType === "touch") {
-            // Touch-device fallback: tap cycles size smoothly
             const cur = sizes[hit.id];
             scaleObject(hit.id, cur < 2 ? 1 : -2);
           }
         }
       });
 
-      // Direct scroll-wheel scaling on whatever object is under cursor!
       let wheelLock = 0;
       canvas.addEventListener(
         "wheel",
@@ -1132,14 +1037,10 @@ window.SizeablePuzzle = (function () {
         { passive: false }
       );
 
-      document.getElementById("orbitLeft")?.addEventListener("click", () => {
-        targetAzimuth -= Math.PI / 3;
-      });
-      document.getElementById("orbitRight")?.addEventListener("click", () => {
-        targetAzimuth += Math.PI / 3;
-      });
+      document.getElementById("orbitLeft")?.addEventListener("click", () => { targetAzimuth -= Math.PI / 3; });
+      document.getElementById("orbitRight")?.addEventListener("click", () => { targetAzimuth += Math.PI / 3; });
       document.getElementById("sizeableHint")?.addEventListener("click", giveHint);
-      document.getElementById("sizeableReset")?.addEventListener("click", reset);
+      document.getElementById("sizeableReset")?.addEventListener("click", () => reset(false));
 
       if (!rafId) rafId = requestAnimationFrame(animate);
     },
@@ -1148,10 +1049,10 @@ window.SizeablePuzzle = (function () {
     _scaleObj: scaleObject,
     _collectPillar: collectPillar,
     _collectTurtle: collectTurtle,
-    _orbitToMoonBack() {
-      targetAzimuth = -2.25;
+    _orbitToBackWall() {
+      targetAzimuth = Math.PI - 0.35;
       azimuth = targetAzimuth;
-      targetPolar = 1.08;
+      targetPolar = 0.98;
       polar = targetPolar;
     },
   };

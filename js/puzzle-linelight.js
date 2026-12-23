@@ -24,9 +24,9 @@ window.LinelightPuzzle = (function () {
     gateNode: { x: 556, y: 148 },
     goal:     { x: 690, y: 148 },
     redL:     { x: 135, y: 248 },
-    lowGate:  { x: 338, y: 248 },
+    lowGate:  { x: 374, y: 248 },
     jLow:     { x: 425, y: 248 },
-    padR:     { x: 525, y: 248 },
+    padR:     { x: 464, y: 248 },
   };
 
   const EDGES = [
@@ -520,9 +520,9 @@ window.LinelightPuzzle = (function () {
         switchArmed = true;
       }
 
-      // Pressure Pad (x in [366..510], y = 248)
-      const redOnPad = redX + RED_HALF > 366 && redX - RED_HALF < 512;
-      const playerOnPad = pTrail.some((pt) => Math.abs(pt.y - 248) < 4 && pt.x >= 364 && pt.x <= 514);
+      // Authentic compact Green Pressure Bracket [400..438] (same scale as official 3-pietCjA / 4-IcCy0D6!)
+      const redOnPad = redX + RED_HALF > 400 && redX - RED_HALF < 438;
+      const playerOnPad = pTrail.some((pt) => Math.abs(pt.y - 248) < 4 && pt.x >= 398 && pt.x <= 440);
       const nextGreen = redOnPad || playerOnPad;
       if (nextGreen !== greenOpen) {
         greenOpen = nextGreen;
@@ -638,23 +638,34 @@ window.LinelightPuzzle = (function () {
     ctx.restore();
   }
 
-  // Draw authentic Linelight Vertical Rectangle Lock Gate with Lit Inner Pip (from 4-IcCy0D6.jpg!)
+  // Draw authentic Linelight Vertical Rectangle Lock Gate with Lit Inner Pip (collapses cleanly into the line when open!)
   function drawPipLockGate(x, y, openFrac, th) {
     ctx.save();
-    const alpha = Math.max(0.08, 1 - openFrac * 0.88);
-    const split = openFrac * 18;
+    ctx.translate(x, y);
+    // Pip lights up during 0..0.35, then rectangle cleanly collapses vertically flat onto the track (0.25..1)!
+    const collapse = Math.max(0, (openFrac - 0.2) / 0.8);
+    const scaleY = Math.max(0.02, 1 - collapse);
+    const alpha = Math.max(0, 1 - collapse * 0.95);
+    if (alpha <= 0.02) {
+      ctx.restore();
+      return;
+    }
+
     ctx.globalAlpha = alpha;
+    ctx.scale(1 + collapse * 0.35, scaleY);
     ctx.shadowColor = th.greenGlow;
-    ctx.shadowBlur = 10 + openFrac * 10;
+    ctx.shadowBlur = 8 + openFrac * 14;
 
-    // Outer tall slender frame (splits upward/downward smoothly when unlocked!)
-    ctx.strokeStyle = openFrac > 0.35 ? th.greenCore : th.green;
+    // Dark-emerald filled rectangle with crisp neon-green border (verbatim from 3-pietCjA.jpg & 4-IcCy0D6.jpg!)
+    ctx.fillStyle = openFrac > 0.2 ? "rgba(71, 227, 123, 0.36)" : "rgba(38, 128, 72, 0.32)";
+    ctx.strokeStyle = openFrac > 0.25 ? th.greenCore : th.green;
     ctx.lineWidth = 1.8;
-    ctx.strokeRect(x - 6, y - 22 - split, 12, 44);
+    ctx.fillRect(-6, -18, 12, 36);
+    ctx.strokeRect(-6, -18, 12, 36);
 
-    // Inner glowing pip square (authentic Linelight single-requirement lock!)
-    ctx.fillStyle = openFrac > 0.3 ? th.greenCore : "rgba(71, 227, 123, 0.25)";
-    ctx.fillRect(x - 2.6, y - 3.2 - split, 5.2, 6.4);
+    // Inner glowing square pip
+    ctx.fillStyle = openFrac > 0.15 ? th.greenCore : "rgba(71, 227, 123, 0.28)";
+    ctx.fillRect(-2.6, -2.8, 5.2, 5.6);
     ctx.restore();
   }
 
@@ -803,8 +814,8 @@ window.LinelightPuzzle = (function () {
     // 6. Authentic Dumbbell Blue Switch (◓─◒)
     drawLinelightSwitch(NODES.swMid.x, NODES.swMid.y, th.blueCore, th.blueGlow, switchPop);
 
-    // 7. Authentic Emerald Double-Bar Pressure Patch (═) & Vertical Pip Lock Gate
-    drawPressurePatch(370, 506, 248, Math.max(0, Math.min(1, greenSpring.pos)), th);
+    // 7. Authentic Compact Emerald Double-Bar Pressure Patch (═) & Vertical Pip Lock Gate
+    drawPressurePatch(400, 438, 248, Math.max(0, Math.min(1, greenSpring.pos)), th);
     drawPipLockGate(NODES.gateNode.x, NODES.gateNode.y, Math.max(0, Math.min(1, greenSpring.pos)), th);
 
     // 8. Fading Luminous Phosphor Wake along visited track
@@ -924,7 +935,7 @@ window.LinelightPuzzle = (function () {
   function forceSolveVisual() {
     blueState = 0;
     blueSpring = { pos: 0, vel: 0 };
-    redX = 445;
+    redX = 419;
     greenOpen = true;
     greenSpring = { pos: 1, vel: 0 };
     pEdge = "eGoal";
