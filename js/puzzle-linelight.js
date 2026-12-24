@@ -5,10 +5,7 @@
  *    - 1.5px 极细微光轨道 + 45° 切角折弯 + 原版蓝色哑铃开关（◓─◒）+ 平行滑动蓝桥 + 翡翠绿双线夹槽（═）+ 坍缩绿门
  *    - 通关后**绝不暂停画面**，玩家可继续自由滑动探索！
  * 2. 隐藏向左关卡（x: -760..0）：
- *    - 触发条件：
- *      · 在起点最左端长按 A / ← 超过 0.8 秒，或
- *      · 在主轨上（蓝色开关未开启且不在开关支路上）持续长按 D 超过 0.8 秒
- *      → 绝不会在拨动蓝色开关时误触！触发后起点左侧生长出紫罗兰隐藏通道！
+ *    - 触发条件：当且仅当光点停在主轨最左侧起点（start）时，持续按住 A / ← 超过 0.8 秒 → 起点左侧生长出紫罗兰隐藏通道！
  *    - 左侧高阶关卡逻辑（严格无死锁、无误锁）：
  *      · 品红开关（◓─◒）：仅控制【品红主桥】与下方【品红闸门】——放橙色同步敌进入中段后再关门过桥。
  *      · 天蓝开关（◓─◒）：仅控制【天蓝主桥】与下方【天蓝闸门】——微调脚步等橙光进入左下绿色感应夹槽后回踩关门困敌！
@@ -227,7 +224,6 @@ window.LinelightPuzzle = (function () {
   let secretGrowT = 0;
   let secretSolved = false;
   let secretSolveAnim = 0;
-  let dHoldTime = 0;
   let leftWallHoldTime = 0;
 
   let sMagState = 0;
@@ -273,7 +269,7 @@ window.LinelightPuzzle = (function () {
   let onSolveCb = null;
   let onSecretSolveCb = null;
 
-  const keys = { up: false, down: false, left: false, right: false, rawD: false };
+  const keys = { up: false, down: false, left: false, right: false };
   let lastKeyAxis = "x";
   let pointerWaypoints = [];
   let isDragging = false;
@@ -698,16 +694,8 @@ window.LinelightPuzzle = (function () {
     // ---- Secret Room Red Patrol on Spacious 128×64 Key Loop ----
     sLoopDist = (sLoopDist + LOOP_SPEED * dt) % LOOP_PERIM;
 
-    // ---- Hidden Leftward Secret Trigger (NEVER triggers when Blue Switch is ON or on switch spur!) ----
+    // ---- Hidden Leftward Secret Trigger: IF AND ONLY IF at leftmost start dot AND holding A / Left >= 0.8s! ----
     if (!secretUnlocked) {
-      const onBlueSwitchSpur = pEdge === "eUp" || pEdge === "eSw1" || pEdge === "eSw2";
-      if (keys.rawD && blueState === 0 && !onBlueSwitchSpur) {
-        dHoldTime += dt;
-        if (dHoldTime >= 0.8) unlockSecretBranch();
-      } else {
-        dHoldTime = 0;
-      }
-
       const hpNow = headPos();
       if (keys.left && hpNow.x <= NODES.start.x + 2 && pSpeed < 2) {
         leftWallHoldTime += dt;
@@ -1134,8 +1122,8 @@ window.LinelightPuzzle = (function () {
       if (camX > -W * 0.5) ctx.fillText("‹", 22, 141);
       if (camX < -W * 0.5) ctx.fillText("›", -22, 141);
       ctx.restore();
-    } else if (dHoldTime > 0.18 || leftWallHoldTime > 0.18) {
-      const prog = Math.min(1, Math.max(dHoldTime, leftWallHoldTime) / 0.8);
+    } else if (leftWallHoldTime > 0.12) {
+      const prog = Math.min(1, leftWallHoldTime / 0.8);
       ctx.save();
       ctx.strokeStyle = th.purple;
       ctx.globalAlpha = 0.35 + prog * 0.55;
@@ -1435,7 +1423,6 @@ window.LinelightPuzzle = (function () {
       secretGrowT = 0;
       secretSolved = false;
       secretSolveAnim = 0;
-      dHoldTime = 0;
       leftWallHoldTime = 0;
     }
 
@@ -1516,14 +1503,12 @@ window.LinelightPuzzle = (function () {
         if (document.activeElement === canvas || visible) {
           if (e.key.startsWith("Arrow")) e.preventDefault();
           keys[d] = true;
-          if (e.key === "d" || e.key === "D") keys.rawD = true;
           lastKeyAxis = d === "up" || d === "down" ? "y" : "x";
         }
       });
       window.addEventListener("keyup", (e) => {
         const d = keyDir(e.key);
         if (d) keys[d] = false;
-        if (e.key === "d" || e.key === "D") keys.rawD = false;
       });
 
       document.querySelectorAll(".dpad-btn").forEach((btn) => {
@@ -1531,16 +1516,13 @@ window.LinelightPuzzle = (function () {
         btn.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           keys[d] = true;
-          if (d === "right") keys.rawD = true;
           lastKeyAxis = d === "up" || d === "down" ? "y" : "x";
         });
         btn.addEventListener("pointerup", () => {
           keys[d] = false;
-          if (d === "right") keys.rawD = false;
         });
         btn.addEventListener("pointerleave", () => {
           keys[d] = false;
-          if (d === "right") keys.rawD = false;
         });
       });
 

@@ -139,8 +139,13 @@ window.PROFILE_DATA = {
   /* 碑 III · Linelight 解锁：个人经历 & 公开 GitHub 仓库 */
   timeline: [
     {
-      period: "教育背景",
-      role: "本科软件工程，硕士信息安全",
+      period: "2020.09 – 2025.06",
+      role: "某个不知名985的绝版软件工程专业",
+      note: "",
+    },
+    {
+      period: "2025.09 – 2028.06",
+      role: "某个知名985的网络安全专业",
       note: "",
     },
     {
@@ -175,6 +180,7 @@ window.PROFILE_DATA = {
       name: "IBEET-LBA",
       tag: "Python · Java",
       desc: "带等值测试与位置访问控制的身份基加密双构造参考实现与多端基准测试。",
+      spoiler: "这是我糊弄的论文，虽然我做了实验，但我不知道做了什么。",
       url: "https://github.com/flyingdoraemon/IBEET-LBA",
     },
   ],

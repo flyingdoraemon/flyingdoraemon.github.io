@@ -417,17 +417,6 @@ main {
   background: var(--surface-elev);
 }
 
-.btn-clear-records {
-  color: var(--ink-secondary);
-  border-color: var(--border);
-  padding: 0.68rem 1.02rem;
-}
-
-.btn-clear-records:hover {
-  color: var(--accent-coral);
-  border-color: color-mix(in srgb, var(--accent-coral) 55%, var(--border));
-}
-
 .hero-stage-wrap {
   display: flex;
   flex-direction: column;
@@ -1265,9 +1254,41 @@ main {
 
 .timeline {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.85rem;
   margin-bottom: 1.25rem;
+}
+
+/* Authentic Steam-style [spoiler] blacked-out bar (hover or click to reveal) */
+.card-spoiler-wrap {
+  margin: 0.25rem 0 0 !important;
+  line-height: 1.55;
+}
+
+.steam-spoiler {
+  display: inline;
+  padding: 0.08rem 0.34rem;
+  border-radius: 4px;
+  background: #14151a;
+  color: transparent;
+  user-select: none;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.steam-spoiler::selection {
+  color: transparent;
+  background: transparent;
+}
+
+.steam-spoiler:hover,
+.steam-spoiler:focus-visible,
+.steam-spoiler.is-revealed {
+  background: color-mix(in srgb, #14151a 78%, transparent);
+  color: #f3ede4;
+  user-select: text;
 }
 
 .timeline-item {

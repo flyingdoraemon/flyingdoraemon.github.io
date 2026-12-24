@@ -197,7 +197,10 @@
     const extra = item.extraLink
       ? `<a class="card-sublink" href="${item.extraLink.url}" target="_blank" rel="noopener noreferrer">${item.extraLink.label} ↗</a>`
       : "";
-    if (item.extraLink) {
+    const spoilerHtml = item.spoiler
+      ? `<p class="card-spoiler-wrap"><span class="steam-spoiler" tabindex="0" role="button" title="悬停或点击查看隐藏吐槽">${item.spoiler}</span></p>`
+      : "";
+    if (item.extraLink || item.spoiler) {
       return `
         <article class="info-card">
           <div class="card-head">
@@ -206,8 +209,9 @@
           </div>
           <h4>${item.title || item.name}</h4>
           <p>${item.desc}</p>
+          ${spoilerHtml}
           <div class="card-link-row">
-            <a class="card-link" href="${item.url}" target="_blank" rel="noopener noreferrer">题库 / 官网 ↗</a>
+            ${item.url ? `<a class="card-link" href="${item.url}" target="_blank" rel="noopener noreferrer">${item.extraLink ? "题库 / 官网" : "查看"} ↗</a>` : ""}
             ${extra}
           </div>
         </article>
@@ -613,12 +617,14 @@
       if (clearModal) clearModal.hidden = true;
     };
 
-    document.getElementById("clearRecordsBtn")?.addEventListener("click", handleClearRecordsClick);
-    document.getElementById("resetAllBtn")?.addEventListener("click", () => {
-      handleClearRecordsClick();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    document.getElementById("resetAllBtn")?.addEventListener("click", handleClearRecordsClick);
     document.getElementById("closeClearModal")?.addEventListener("click", closeClearModal);
+
+    // Click-to-toggle Steam spoiler bars (works smoothly on both desktop hover & touchscreens)
+    document.addEventListener("click", (e) => {
+      const sp = e.target.closest?.(".steam-spoiler");
+      if (sp) sp.classList.toggle("is-revealed");
+    });
     document.getElementById("cancelClearBtn")?.addEventListener("click", closeClearModal);
     clearModal?.addEventListener("click", (e) => {
       if (e.target === clearModal) closeClearModal();

@@ -58,6 +58,13 @@ window.SizeablePuzzle = (function () {
   let snowmanBuilt = false;
   let hatReady = false;
   let hatMoved = false;
+  let hatDropT = 0;
+  let hatLanded = false;
+  let hatMeltT = 0;
+  let hatFlipT = 0;
+  let hatFlipStart = new T.Vector3();
+  let hatFlipEnd = new T.Vector3();
+  let p2PopT = 0;
   let nestBuilt = false;
   let birdFlyT = 0;
 
@@ -333,15 +340,6 @@ window.SizeablePuzzle = (function () {
     winterBlock.position.set(2.38, 0.36, 1.08);
     winterBlock.castShadow = true;
     island.add(winterBlock);
-
-    // ---------- Center-Front Snowman Stone Clearing (Visual cue for building Snowman!) ----------
-    const snowRing = new T.Mesh(
-      new T.RingGeometry(0.56, 0.72, 20),
-      new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: T.DoubleSide })
-    );
-    snowRing.rotation.x = -Math.PI / 2;
-    snowRing.position.set(BASE_SNOW_POS.x, 0.02, BASE_SNOW_POS.z);
-    island.add(snowRing);
 
     // ---------- Back-Side Spring Secret Chamber (Spring Sun=M opens -> Hidden Turtle 🐢!) ----------
     const nookFloor = new T.Mesh(new T.BoxGeometry(1.18, 0.16, 0.96), flatMat(0x5b6a5d));
@@ -644,8 +642,9 @@ window.SizeablePuzzle = (function () {
       sizes.topSnow === 0
     ) {
       snowmanBuilt = true;
+      hatDropT = 0.001;
+      hatLanded = false;
       snowmanHatOnHead.visible = true;
-      spawnBurst(new T.Vector3(BASE_SNOW_POS.x, midTopY() + 0.55, BASE_SNOW_POS.z), 0xffffff, 18, 1.65);
       window.ChimeAudio.gem();
     }
   }
@@ -678,19 +677,16 @@ window.SizeablePuzzle = (function () {
       syncSeasonBackdrop();
       if (isAutumn() && snowmanBuilt && !hatReady) {
         hatReady = true;
-        droppedHat.position.set(BASE_SNOW_POS.x, 0.04, BASE_SNOW_POS.z);
+        hatMeltT = 0.001;
+        droppedHat.position.set(BASE_SNOW_POS.x, midTopY() + 0.45, BASE_SNOW_POS.z);
         spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.45, BASE_SNOW_POS.z), 0x8cdcf5, 16, 1.6);
         window.ChimeAudio.tap(6);
       }
-      if (isSpring() && sizes.tree === 2 && !nestBuilt) {
-        nestBuilt = true;
-        birdFlyT = 0.01;
+      if (isSpring() && sizes.tree === 2) {
         window.ChimeAudio.tap(7);
       }
     } else if (id === "tree") {
-      if (next === 2 && isSpring() && !nestBuilt) {
-        nestBuilt = true;
-        birdFlyT = 0.01;
+      if (next === 2 && isSpring()) {
         window.ChimeAudio.tap(7);
       }
     } else {
@@ -700,10 +696,16 @@ window.SizeablePuzzle = (function () {
     updateHoverPill();
   }
 
-  function revealPillarFromHat() {
+  function revealPillarFromHat(animateFlip = false) {
     if (!hatReady || hatMoved) return;
     hatMoved = true;
-    spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.35, BASE_SNOW_POS.z), 0xffe08a, 16, 1.6);
+    p2PopT = 0.001;
+    if (animateFlip) {
+      hatFlipStart.copy(droppedHat.position);
+      hatFlipEnd.set(BASE_SNOW_POS.x + 0.96, 0.04, BASE_SNOW_POS.z + 0.34);
+      hatFlipT = 0.001;
+    }
+    spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.35, BASE_SNOW_POS.z), 0xffe08a, 18, 1.65);
     window.ChimeAudio.gem();
   }
 
@@ -940,9 +942,8 @@ window.SizeablePuzzle = (function () {
       }
     } else if (item.kind === "hat") {
       if (shortClick && !hatMoved) {
-        // Clicking the hat smoothly tosses it aside so even non-draggers discover Pillar #2 cleanly!
-        droppedHat.position.set(BASE_SNOW_POS.x + 0.92, 0.04, BASE_SNOW_POS.z + 0.32);
-        revealPillarFromHat();
+        // Clicking the hat plays a playful parabolic flip-off animation revealing Pillar #2 springing out!
+        revealPillarFromHat(true);
       } else {
         droppedHat.position.y = 0.04;
       }
@@ -1014,30 +1015,79 @@ window.SizeablePuzzle = (function () {
     if (topSnapped && (!draggingItem || draggingItem.id !== "topSnow")) {
       objGroups.topSnow.group.position.set(BASE_SNOW_POS.x, midTopY(), BASE_SNOW_POS.z);
     }
-    if (snowmanHatOnHead) snowmanHatOnHead.visible = snowmanBuilt && isWinter() && !hatReady;
+    if (snowmanHatOnHead) {
+      const showHat = snowmanBuilt && isWinter() && !hatReady;
+      snowmanHatOnHead.visible = showHat;
+      if (showHat) {
+        if (hatDropT > 0 && hatDropT < 1) {
+          hatDropT = Math.min(1, hatDropT + dt * 1.85);
+        }
+        // Smooth gravity drop + playful spin + elastic squash-bounce on landing!
+        const t = hatDropT >= 1 ? 1 : hatDropT;
+        let yOff = 0;
+        let sxz = 1.3;
+        let sy = 1.3;
+        let tiltZ = 0;
+        let spinY = 0;
+        if (t < 0.72) {
+          const f = t / 0.72;
+          const easeIn = f * f;
+          yOff = (1 - easeIn) * 2.25;
+          const grow = 0.25 + 0.75 * Math.min(1, f * 1.6);
+          sxz = 1.3 * grow;
+          sy = 1.3 * grow;
+          tiltZ = (1 - f) * 0.36;
+          spinY = (1 - f) * Math.PI * 1.5;
+        } else {
+          if (!hatLanded) {
+            hatLanded = true;
+            spawnBurst(new T.Vector3(BASE_SNOW_POS.x, midTopY() + 0.52, BASE_SNOW_POS.z), 0xffffff, 16, 1.45);
+            window.ChimeAudio.snapClunk();
+          }
+          const b = (t - 0.72) / 0.28; // 0..1 landing squash & settle
+          const squash = Math.sin(b * Math.PI) * (1 - b * 0.5) * 0.26;
+          sxz = 1.3 * (1 + squash * 0.65);
+          sy = 1.3 * (1 - squash * 0.85);
+          tiltZ = Math.sin(b * Math.PI * 2) * (1 - b) * 0.14;
+        }
+        snowmanHatOnHead.position.set(0, 0.65 + yOff, 0);
+        snowmanHatOnHead.scale.set(sxz, sy, sxz);
+        snowmanHatOnHead.rotation.set(0, spinY, tiltZ);
+      }
+    }
 
-    // 4. Tree foliage, Nest, and animated 3D Blue Bird flying from Perch -> Nest!
+    // 4. Tree foliage, Nest, and bidirectional 3D Blue Bird flight (Perch <-> Large Tree Crown!)
     const canopyTarget = isWinter() ? 0.001 : 1;
     const cs = treeCanopyGroup.scale.x + (canopyTarget - treeCanopyGroup.scale.x) * lerp;
     treeCanopyGroup.scale.setScalar(cs);
     treeCanopyGroup.visible = cs > 0.04;
 
-    nestGroup.visible = nestBuilt && birdFlyT >= 0.85;
     const nestWorldPos = new T.Vector3(2.15, 2.3, -1.1);
-    if (nestBuilt && birdFlyT < 1) {
-      birdFlyT = Math.min(1, birdFlyT + dt * 1.15);
-      if (birdFlyT >= 1) {
+    const birdWantsTree = isSpring() && sizes.tree === 2;
+    if (birdWantsTree && birdFlyT < 1) {
+      birdFlyT = Math.min(1, birdFlyT + dt * 1.25);
+      if (birdFlyT >= 0.92 && !nestBuilt) {
+        nestBuilt = true;
         spawnBurst(nestWorldPos, 0x85d4ff, 12, 1.4);
       }
+    } else if (isSpring() && sizes.tree < 2 && birdFlyT > 0) {
+      // Shrinking the tree in Spring makes the Blue Bird smoothly swoop right back to its wooden perch!
+      birdFlyT = Math.max(0, birdFlyT - dt * 1.35);
+    } else if (!isSpring() && sizes.tree < 2) {
+      birdFlyT = 0;
     }
+
+    nestGroup.visible = nestBuilt && sizes.tree === 2;
 
     birdGroup.visible = isSpring();
     if (birdGroup.visible) {
-      if (nestBuilt) {
-        const ease = 1 - Math.pow(1 - birdFlyT, 3);
+      if (birdFlyT > 0.001) {
+        const ease = birdFlyT < 0.5
+          ? 2 * birdFlyT * birdFlyT
+          : 1 - Math.pow(-2 * birdFlyT + 2, 2) / 2;
         birdGroup.position.lerpVectors(PERCH_POS, nestWorldPos, ease);
-        birdGroup.position.y += Math.sin(birdFlyT * Math.PI) * 1.35 + (birdFlyT >= 1 ? Math.abs(Math.sin(time * 5)) * 0.06 : 0);
-        birdGroup.rotation.y = birdFlyT < 1 ? -0.9 : Math.sin(time * 2.2) * 0.5;
+        birdGroup.position.y += Math.sin(birdFlyT * Math.PI) * 1.35 + (birdFlyT >= 0.99 ? Math.abs(Math.sin(time * 5)) * 0.06 : 0);
+        birdGroup.rotation.y = birdFlyT < 0.99 ? (birdWantsTree ? -0.9 : 2.2) : Math.sin(time * 2.2) * 0.5;
       } else {
         birdGroup.position.set(PERCH_POS.x, PERCH_POS.y + Math.abs(Math.sin(time * 3.8)) * 0.05, PERCH_POS.z);
         birdGroup.rotation.y = -0.75 + Math.sin(time * 1.8) * 0.25;
@@ -1050,11 +1100,29 @@ window.SizeablePuzzle = (function () {
     winterBlock.position.y += ((isWinter() ? 0.08 : 0.38) - winterBlock.position.y) * lerp;
     turfDoor.position.y += ((isSpring() ? -0.82 : -0.18) - turfDoor.position.y) * lerp;
 
-    // 6. Melted Puddle & Draggable Top Hat
+    // 6. Melted Puddle & Draggable Top Hat (smooth melt-settle + parabolic flip-aside animation!)
     puddleMesh.visible = hatReady && !isWinter();
     droppedHat.visible = hatReady;
-    if (droppedHat.visible && !hatMoved && (!draggingItem || draggingItem.kind !== "hat")) {
-      droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.4)) * 0.06;
+    if (droppedHat.visible && (!draggingItem || draggingItem.kind !== "hat")) {
+      if (hatFlipT > 0 && hatFlipT < 1) {
+        hatFlipT = Math.min(1, hatFlipT + dt * 2.1);
+        const ease = 1 - Math.pow(1 - hatFlipT, 3);
+        droppedHat.position.lerpVectors(hatFlipStart, hatFlipEnd, ease);
+        droppedHat.position.y += Math.sin(hatFlipT * Math.PI) * 0.95;
+        droppedHat.rotation.z = -Math.sin(hatFlipT * Math.PI) * 0.95 - ease * 0.22;
+        droppedHat.rotation.x = Math.sin(hatFlipT * Math.PI) * 0.35;
+      } else if (!hatMoved) {
+        if (hatMeltT > 0 && hatMeltT < 1) {
+          hatMeltT = Math.min(1, hatMeltT + dt * 1.9);
+          const ease = 1 - Math.pow(1 - hatMeltT, 3);
+          const startY = midTopY() + 0.45;
+          droppedHat.position.y = startY * (1 - ease) + 0.05 * ease;
+          droppedHat.rotation.z = Math.sin(hatMeltT * Math.PI * 2) * (1 - hatMeltT) * 0.24;
+        } else {
+          droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.4)) * 0.05;
+          droppedHat.rotation.z = 0;
+        }
+      }
     }
 
     // 7. Hidden Turtle Spin-Vanish
@@ -1066,11 +1134,15 @@ window.SizeablePuzzle = (function () {
       if (turtleVanishT >= 1) turtleGroup.visible = false;
     }
 
-    // 9. Pillars Visibility & Idle Float
+    // 9. Pillars Visibility, Pop-out from Hat & Idle Float
+    if (p2PopT > 0 && p2PopT < 1) {
+      p2PopT = Math.min(1, p2PopT + dt * 1.85);
+    }
     for (const [id, p] of Object.entries(pillarObjs)) {
       const beingDragged = draggingItem && draggingItem.kind === "pillar" && draggingItem.id === id;
       if (pillarsPlaced[id]) {
         p.group.visible = true;
+        p.group.scale.setScalar(1);
         if (p.bounceT > 0) {
           p.bounceT = Math.max(0, p.bounceT - dt * 3.5);
           p.group.position.y = p.restPos.y + Math.sin(p.bounceT * Math.PI) * 0.24;
@@ -1079,15 +1151,27 @@ window.SizeablePuzzle = (function () {
         }
       } else if (beingDragged) {
         p.group.visible = true;
+        p.group.scale.setScalar(1);
         p.group.rotation.y += dt * 3.5;
       } else {
         p.group.visible = isPillarRevealed(id);
         if (p.group.visible) {
           const basePos = p.detached ? p.restPos : p.homePos;
-          const bOff = p.bounceT > 0 ? Math.sin(p.bounceT * Math.PI) * 0.22 : 0;
-          if (p.bounceT > 0) p.bounceT = Math.max(0, p.bounceT - dt * 3.2);
-          p.group.position.set(basePos.x, basePos.y + Math.sin(time * 3.2) * 0.07 + bOff, basePos.z);
-          p.group.rotation.y += dt * 1.4;
+          if (id === "p2" && p2PopT > 0 && p2PopT < 1 && !p.detached) {
+            // Spring out of the lifted Top Hat with a joyful upward leap, spin, and elastic scale-in!
+            const easeOut = 1 - Math.pow(1 - p2PopT, 3);
+            const popScale = Math.min(1.16, 0.12 + easeOut * 1.04) - Math.max(0, p2PopT - 0.65) * 0.45;
+            const leapY = Math.sin(p2PopT * Math.PI) * 0.85;
+            p.group.scale.setScalar(Math.max(0.12, popScale));
+            p.group.position.set(basePos.x, 0.14 + (basePos.y - 0.14) * easeOut + leapY, basePos.z);
+            p.group.rotation.y += dt * 9.5;
+          } else {
+            p.group.scale.setScalar(1);
+            const bOff = p.bounceT > 0 ? Math.sin(p.bounceT * Math.PI) * 0.22 : 0;
+            if (p.bounceT > 0) p.bounceT = Math.max(0, p.bounceT - dt * 3.2);
+            p.group.position.set(basePos.x, basePos.y + Math.sin(time * 3.2) * 0.07 + bOff, basePos.z);
+            p.group.rotation.y += dt * 1.4;
+          }
         }
       }
     }
@@ -1176,6 +1260,11 @@ window.SizeablePuzzle = (function () {
     snowmanBuilt = false;
     hatReady = false;
     hatMoved = false;
+    hatDropT = 0;
+    hatLanded = false;
+    hatMeltT = 0;
+    hatFlipT = 0;
+    p2PopT = 0;
     nestBuilt = false;
     birdFlyT = 0;
     pillarsPlaced = { p1: false, p2: false, p3: false };
@@ -1186,6 +1275,7 @@ window.SizeablePuzzle = (function () {
     objGroups.midSnow.group.position.copy(MID_HOME_POS);
     objGroups.topSnow.group.position.copy(TOP_HOME_POS);
     droppedHat.position.set(BASE_SNOW_POS.x, 0.04, BASE_SNOW_POS.z);
+    droppedHat.rotation.set(0, 0, 0);
 
     if (alsoResetTurtle && turtleGroup) {
       turtleFound = false;
@@ -1215,6 +1305,11 @@ window.SizeablePuzzle = (function () {
     snowmanBuilt = true;
     hatReady = true;
     hatMoved = true;
+    hatDropT = 1;
+    hatLanded = true;
+    hatMeltT = 1;
+    hatFlipT = 1;
+    p2PopT = 1;
     nestBuilt = true;
     birdFlyT = 1;
     pillarsPlaced = { p1: true, p2: true, p3: true };
@@ -1380,8 +1475,7 @@ window.SizeablePuzzle = (function () {
       checkSnowmanComplete();
     },
     _moveHat() {
-      droppedHat.position.set(BASE_SNOW_POS.x + 0.92, 0.04, BASE_SNOW_POS.z + 0.32);
-      revealPillarFromHat();
+      revealPillarFromHat(true);
     },
     _snapPillar(id, idx) {
       placePillarInSocket(id, idx);
@@ -1393,6 +1487,6 @@ window.SizeablePuzzle = (function () {
       targetPolar = 1.04;
       polar = targetPolar;
     },
-    _getState: () => ({ sizes: { ...sizes }, midSnapped, topSnapped, snowmanBuilt, hatReady, hatMoved, nestBuilt, pillarsPlaced: { ...pillarsPlaced }, turtleFound, solved }),
+    _getState: () => ({ sizes: { ...sizes }, midSnapped, topSnapped, snowmanBuilt, hatReady, hatMoved, nestBuilt, birdFlyT, pillarsPlaced: { ...pillarsPlaced }, turtleFound, solved }),
   };
 })();
