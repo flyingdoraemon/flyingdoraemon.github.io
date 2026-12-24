@@ -5,7 +5,7 @@
  *    - 1.5px 极细微光轨道 + 45° 切角折弯 + 原版蓝色哑铃开关（◓─◒）+ 平行滑动蓝桥 + 翡翠绿双线夹槽（═）+ 坍缩绿门
  *    - 通关后**绝不暂停画面**，玩家可继续自由滑动探索！
  * 2. 隐藏向左关卡（x: -760..0）：
- *    - 触发条件：当且仅当光点停在主轨最左侧起点（start）时，持续按住 A / ← 超过 0.8 秒 → 起点左侧生长出紫罗兰隐藏通道！
+ *    - 触发条件：先通关默认主关卡后，当且仅当光点停在主轨最左侧起点（start）时，持续按住 A / ← 超过 0.8 秒 → 起点左侧生长出紫罗兰隐藏通道！
  *    - 左侧高阶关卡逻辑（严格无死锁、无误锁）：
  *      · 品红开关（◓─◒）：仅控制【品红主桥】与下方【品红闸门】——放橙色同步敌进入中段后再关门过桥。
  *      · 天蓝开关（◓─◒）：仅控制【天蓝主桥】与下方【天蓝闸门】——微调脚步等橙光进入左下绿色感应夹槽后回踩关门困敌！
@@ -212,7 +212,7 @@ window.LinelightPuzzle = (function () {
   let blueSpring = { pos: 0, vel: 0 };
   let greenOpen = false;
   let greenSpring = { pos: 0, vel: 0 };
-  let switchArmed = true;
+  let swSide = 0; // -1 = left of swMid, +1 = right of swMid, 0 = off switch rail
   let switchPop = 0;
   let redX = 215;
   let redDir = 1;
@@ -228,12 +228,12 @@ window.LinelightPuzzle = (function () {
 
   let sMagState = 0;
   let sMagSpring = { pos: 0, vel: 0 };
-  let sMagArmed = true;
+  let sMagSide = 0;
   let sMagPop = 0;
 
   let sBlueState = 0;
   let sBlueSpring = { pos: 0, vel: 0 };
-  let sBlueArmed = true;
+  let sBlueSide = 0;
   let sBluePop = 0;
 
   let sHasKey = false;
@@ -451,8 +451,9 @@ window.LinelightPuzzle = (function () {
     pSpeed = Math.min(PLAYER_MAX_SPEED, pSpeed + 2200 * dt);
     let remaining = pSpeed * dt;
     let movedDist = 0;
+    let guardIter = 0;
 
-    while (remaining > 0.01) {
+    while (remaining > 0.01 && guardIter++ < 12) {
       const curE = EDGE_MAP[pEdge];
       const nextT = pT + (moveSign * remaining) / curE.len;
 
@@ -590,6 +591,18 @@ window.LinelightPuzzle = (function () {
     return moved;
   }
 
+  // Exact topological crossing detector (zero hysteresis dead-zone: rapid wiggling across a switch NEVER jams!)
+  function stepSwitchCrossing(hp, swNode, prevSide, onToggle) {
+    if (Math.abs(hp.y - swNode.y) > 4 || Math.abs(hp.x - swNode.x) > 54) {
+      return 0;
+    }
+    const curSide = hp.x < swNode.x - 0.5 ? -1 : hp.x > swNode.x + 0.5 ? 1 : prevSide;
+    if (prevSide !== 0 && curSide !== 0 && curSide !== prevSide) {
+      onToggle();
+    }
+    return curSide;
+  }
+
   function toggleBlueSwitch() {
     blueState = blueState === 0 ? 1 : 0;
     switchPop = 1;
@@ -636,6 +649,9 @@ window.LinelightPuzzle = (function () {
     spawnSparks(pos.x, pos.y, "#ffffff", 10);
     respawnPause = 0.28;
     pSpeed = 0;
+    swSide = 0;
+    sMagSide = 0;
+    sBlueSide = 0;
     pointerWaypoints = [];
     wakePts = [];
     if (secretRespawn) {
@@ -707,8 +723,8 @@ window.LinelightPuzzle = (function () {
     // ---- Secret Room Red Patrol on Spacious 128×64 Key Loop ----
     sLoopDist = (sLoopDist + LOOP_SPEED * dt) % LOOP_PERIM;
 
-    // ---- Hidden Leftward Secret Trigger: IF AND ONLY IF at leftmost start dot AND holding A / Left >= 0.8s! ----
-    if (!secretUnlocked) {
+    // ---- Hidden Leftward Secret Trigger: ONLY AFTER main level is solved AND at leftmost start holding A / Left >= 0.8s! ----
+    if (solved && !secretUnlocked) {
       const hpNow = headPos();
       if (keys.left && hpNow.x <= NODES.start.x + 2 && pSpeed < 2) {
         leftWallHoldTime += dt;
@@ -716,6 +732,8 @@ window.LinelightPuzzle = (function () {
       } else {
         leftWallHoldTime = 0;
       }
+    } else {
+      leftWallHoldTime = 0;
     }
 
     // ---- Player Movement (ALWAYS LIVE EVEN AFTER SOLVING) ----
@@ -734,13 +752,7 @@ window.LinelightPuzzle = (function () {
       const hp = headPos();
 
       // ---- Main Room Triggers ----
-      const dSw = Math.hypot(hp.x - NODES.swMid.x, hp.y - NODES.swMid.y);
-      if (dSw < 12 && switchArmed) {
-        switchArmed = false;
-        toggleBlueSwitch();
-      } else if (dSw > 24) {
-        switchArmed = true;
-      }
+      swSide = stepSwitchCrossing(hp, NODES.swMid, swSide, toggleBlueSwitch);
 
       const redOnPad = redX + RED_HALF > 400 && redX - RED_HALF < 438;
       const playerOnPad = pTrail.some((pt) => Math.abs(pt.y - 248) < 4 && pt.x >= 398 && pt.x <= 440);
@@ -783,21 +795,8 @@ window.LinelightPuzzle = (function () {
         }
       }
 
-      const dSMag = Math.hypot(hp.x - NODES.sMagSw.x, hp.y - NODES.sMagSw.y);
-      if (dSMag < 12 && sMagArmed) {
-        sMagArmed = false;
-        toggleSecretMagSwitch();
-      } else if (dSMag > 24) {
-        sMagArmed = true;
-      }
-
-      const dSBlue = Math.hypot(hp.x - NODES.sBlueSw.x, hp.y - NODES.sBlueSw.y);
-      if (dSBlue < 12 && sBlueArmed) {
-        sBlueArmed = false;
-        toggleSecretBlueSwitch();
-      } else if (dSBlue > 24) {
-        sBlueArmed = true;
-      }
+      sMagSide = stepSwitchCrossing(hp, NODES.sMagSw, sMagSide, toggleSecretMagSwitch);
+      sBlueSide = stepSwitchCrossing(hp, NODES.sBlueSw, sBlueSide, toggleSecretBlueSwitch);
 
       // Golden Key pickup & Keyhole Gate unlock
       if (!sHasKey && !sKeyUnlocked && Math.hypot(hp.x - NODES.sKeyNode.x, hp.y - NODES.sKeyNode.y) < 16) {
@@ -1413,7 +1412,7 @@ window.LinelightPuzzle = (function () {
     blueSpring = { pos: 0, vel: 0 };
     greenOpen = false;
     greenSpring = { pos: 0, vel: 0 };
-    switchArmed = true;
+    swSide = 0;
     redX = 215;
     redDir = 1;
     solved = false;
@@ -1421,8 +1420,10 @@ window.LinelightPuzzle = (function () {
 
     sMagState = 0;
     sMagSpring = { pos: 0, vel: 0 };
+    sMagSide = 0;
     sBlueState = 0;
     sBlueSpring = { pos: 0, vel: 0 };
+    sBlueSide = 0;
     sHasKey = false;
     sKeyUnlocked = false;
     sKeyGateSpring = { pos: 0, vel: 0 };
@@ -1524,6 +1525,9 @@ window.LinelightPuzzle = (function () {
       window.addEventListener("keyup", (e) => {
         const d = keyDir(e.key);
         if (d) keys[d] = false;
+      });
+      window.addEventListener("blur", () => {
+        keys.up = keys.down = keys.left = keys.right = false;
       });
 
       document.querySelectorAll(".dpad-btn").forEach((btn) => {
