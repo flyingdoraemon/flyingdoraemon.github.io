@@ -747,27 +747,40 @@ window.HeroSanctuary = (function () {
       const p3 = proj(2, -2, 2);
       return [
         { id: "m1", x: p1.x, y: p1.y + 44, r: 22 },
-        { id: "m2", x: p2.x - 13, y: p2.y + 24, r: 22 },
+        // Lift II handle centered cleanly on the 3-dot vertical column face BELOW the walkable top diamond!
+        { id: "m2", x: p2.x - 13, y: p2.y + 36, r: 20 },
         { id: "m3", x: p3.x + 76, y: p3.y + 2, r: 22 },
       ];
     }
     const pt = proj(sec.totemAnim, 2, 0);
     const pe = proj(-1, -1, 2);
     return [
-      { id: "totem", x: pt.x, y: pt.y + 16, r: 26 },
+      // Totem handle centered strictly on the 4-cube yellow body BELOW its walkable top diamond!
+      { id: "totem", x: pt.x, y: pt.y + 34, r: 22 },
       { id: "escher", x: pe.x, y: pe.y + 38, r: 21 },
     ];
   }
 
   function pickAt(mx, my) {
-    // 1. Check MV mechanism handles first (crank wheels / slider / totem)
+    // 1. Check walkable top diamonds for Totem & Lift FIRST so clicking their top surface ALWAYS walks Ida onto them!
+    const nodes = mode === "main" ? getMainNodes() : getSecretNodes();
+    const topPriorityId = mode === "secret" ? "totem" : "lift";
+    const priNode = nodes[topPriorityId];
+    if (priNode && priNode.visible !== false) {
+      const pp = proj(priNode.x, priNode.y, priNode.z);
+      if (Math.abs(mx - pp.x) / UX + Math.abs(my - pp.y) / UY <= 1.08) {
+        return { type: "tile", id: topPriorityId };
+      }
+    }
+
+    // 2. Check MV mechanism handles (crank wheels / 3-dot lift column / Totem lower body)
     for (const h of getHandleRects()) {
       if (Math.hypot(mx - h.x, my - h.y) <= h.r) {
         return { type: "handle", id: h.id };
       }
     }
-    // 2. Check walkable isometric tiles (prefer topmost/closest diamond!)
-    const nodes = mode === "main" ? getMainNodes() : getSecretNodes();
+
+    // 3. Check remaining walkable isometric tiles
     let best = null;
     let bestD = Infinity;
     for (const [id, n] of Object.entries(nodes)) {
@@ -1419,13 +1432,6 @@ window.HeroSanctuary = (function () {
           return;
         }
         hoverInfo = pickAt(pt.x, pt.y);
-        if (hoverInfo && hoverInfo.type === "handle") {
-          canvas.style.cursor = hoverInfo.id === "m2" ? "ns-resize" : hoverInfo.id === "totem" ? "ew-resize" : "pointer";
-        } else if (hoverInfo && hoverInfo.type === "tile") {
-          canvas.style.cursor = "pointer";
-        } else {
-          canvas.style.cursor = "default";
-        }
       });
 
       canvas.addEventListener("pointerdown", (e) => {
@@ -1439,6 +1445,18 @@ window.HeroSanctuary = (function () {
             startY: pt.y,
             startVal: hit.id === "totem" ? sec.totemSlot : main.liftZ,
             moved: false,
+            clickWalkTile: null,
+          };
+          canvas.setPointerCapture(e.pointerId);
+        } else if (hit.type === "tile" && (hit.id === "totem" || hit.id === "lift")) {
+          // Clicking Totem's yellow top (or Lift II's top) walks Ida onto it; dragging it slides it smoothly!
+          dragHandle = {
+            kind: hit.id === "totem" ? "totem" : "m2",
+            startX: pt.x,
+            startY: pt.y,
+            startVal: hit.id === "totem" ? sec.totemSlot : main.liftZ,
+            moved: false,
+            clickWalkTile: hit.id,
           };
           canvas.setPointerCapture(e.pointerId);
         } else if (hit.type === "tile") {
@@ -1451,12 +1469,15 @@ window.HeroSanctuary = (function () {
         const h = dragHandle;
         dragHandle = null;
         if (!h.moved) {
+          if (h.clickWalkTile) {
+            commandWalk(h.clickWalkTile);
+            return;
+          }
           if (h.kind === "m1") toggleMainM1();
           else if (h.kind === "m2") toggleMainM2();
           else if (h.kind === "m3") toggleMainM3();
           else if (h.kind === "escher") toggleSecretEscher();
           else if (h.kind === "totem") {
-            // Single click on Totem: if Ida is on Totem, ferry to opposite shore; else slide toward Ida!
             if (sec.idaNode === "totem") moveSecretTotem(sec.totemSlot === 0 ? 2 : 0);
             else if (sec.idaNode === "w1" || sec.idaNode === "start") moveSecretTotem(0);
             else if (sec.idaNode === "e0" || sec.idaNode === "eBtn") moveSecretTotem(2);
@@ -1467,7 +1488,6 @@ window.HeroSanctuary = (function () {
 
       canvas.addEventListener("pointerleave", () => {
         hoverInfo = null;
-        canvas.style.cursor = "default";
       });
 
       document.getElementById("mvTabMain")?.addEventListener("click", () => setMode("main"));

@@ -93,7 +93,6 @@ window.SizeablePuzzle = (function () {
   let snowmanHatOnHead = null;
   let puddleMesh = null;
   let droppedHat = null;
-  let hoverRing = null;
   let snapGhostPillar = null;
   let snapGhostSnow = null;
   let dragShadowMesh = null;
@@ -539,15 +538,7 @@ window.SizeablePuzzle = (function () {
     });
     scene.add(droppedHat);
 
-    // ---------- Visual Feedback Helpers (Hover Ring + Magnetic Snap Ghosts + Drag Shadow) ----------
-    hoverRing = new T.Mesh(
-      new T.RingGeometry(0.58, 0.7, 24),
-      new T.MeshBasicMaterial({ color: 0xffd27a, side: T.DoubleSide, transparent: true, opacity: 0.9 })
-    );
-    hoverRing.rotation.x = -Math.PI / 2;
-    hoverRing.visible = false;
-    scene.add(hoverRing);
-
+    // ---------- Visual Feedback Helpers (Magnetic Snap Ghosts + Drag Shadow — zero hover ring!) ----------
     snapGhostPillar = new T.Mesh(
       new T.CylinderGeometry(0.15, 0.18, 0.74, 6),
       new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.55, wireframe: false })
@@ -778,49 +769,7 @@ window.SizeablePuzzle = (function () {
 
   function updateHoverPill() {
     const pill = document.getElementById("sizeableHoverPill");
-    if (!pill) return;
-
-    if (draggingItem) {
-      if (draggingItem.kind === "pillar") {
-        pill.textContent = draggingItem.snapIdx >= 0 ? "松手吸附进祭坛方框 ✨" : "拖拽光柱到左上祭坛方框中";
-      } else if (draggingItem.kind === "snow") {
-        pill.textContent = draggingItem.willSnap ? "松手叠放到雪人上 ✨" : "拖拽雪球叠放到双扣雪球上（滚轮调 S/M/L）";
-      } else if (draggingItem.kind === "hat") {
-        pill.textContent = "拖开礼帽看看下面！";
-      }
-      pill.hidden = false;
-      return;
-    }
-
-    if (!hoveredHit) {
-      pill.hidden = true;
-      return;
-    }
-
-    if (hoveredHit.type === "pillar") {
-      pill.textContent = "左键拖拽光柱 → 祭坛方框吸附";
-      pill.hidden = false;
-    } else if (hoveredHit.type === "hat") {
-      pill.textContent = "左键拖开或点击黑色礼帽";
-      pill.hidden = false;
-    } else if (hoveredHit.type === "turtle") {
-      pill.textContent = "🐢 点击发现隐藏小乌龟！";
-      pill.hidden = false;
-    } else if (hoveredHit.type === "object") {
-      const id = hoveredHit.id;
-      if (id === "sun") {
-        pill.textContent = `滚轮切季节 · ${SEASON_LABELS[sizes.sun]}`;
-      } else if (id === "tree") {
-        pill.textContent = `大树 · 滚轮缩放 [${SIZE_LABELS[sizes.tree]}]`;
-      } else if (id === "baseSnow") {
-        pill.textContent = snowmanBuilt ? "雪人已堆好（试试切换秋天🍁）" : `双扣底座雪球 · 滚轮放大 [${SIZE_LABELS[sizes.baseSnow]}/L]`;
-      } else if (id === "midSnow") {
-        pill.textContent = snowmanBuilt ? "雪人已堆好" : `树枝中雪球 · 左键拖放叠高 / 滚轮调 [${SIZE_LABELS[sizes.midSnow]}/M]`;
-      } else if (id === "topSnow") {
-        pill.textContent = snowmanBuilt ? "雪人已堆好" : `胡萝卜头雪球 · 左键拖放叠顶 / 滚轮调 [${SIZE_LABELS[sizes.topSnow]}/S]`;
-      }
-      pill.hidden = false;
-    }
+    if (pill) pill.hidden = true;
   }
 
   function setPointerFromEvent(evt) {
@@ -1108,21 +1057,7 @@ window.SizeablePuzzle = (function () {
       droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.4)) * 0.06;
     }
 
-    // 7. Hover Ring (resizable & draggable objects)
-    if (!draggingItem && hoveredHit && hoveredHit.type === "object" && objGroups[hoveredHit.id]?.group.visible) {
-      const targetObj = objGroups[hoveredHit.id];
-      hoverRing.visible = true;
-      hoverRing.position.set(
-        targetObj.group.position.x,
-        hoveredHit.id === "sun" ? targetObj.group.position.y - 0.95 : targetObj.group.position.y + 0.05,
-        targetObj.group.position.z
-      );
-      hoverRing.scale.setScalar(0.75 + targetObj.curScale * 0.4 + Math.sin(time * 5) * 0.035);
-    } else {
-      hoverRing.visible = false;
-    }
-
-    // 8. Hidden Turtle Spin-Vanish
+    // 7. Hidden Turtle Spin-Vanish
     if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
       turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
       const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
@@ -1350,20 +1285,11 @@ window.SizeablePuzzle = (function () {
           return;
         }
         hoveredHit = raycastAt(e);
-        const isScalable = hoveredHit && hoveredHit.type === "object";
-        const isDraggable = hoveredHit && hoveredHit.draggable;
-        const isPick = hoveredHit && hoveredHit.type === "turtle";
-        canvas.classList.toggle("hover-draggable", Boolean(isDraggable));
-        canvas.classList.toggle("hover-scalable", Boolean(isScalable && !isDraggable));
-        canvas.classList.toggle("hover-pickable", Boolean(isPick));
-        updateHoverPill();
       });
 
       canvas.addEventListener("pointerleave", () => {
         if (!draggingItem && !isOrbiting) {
           hoveredHit = null;
-          canvas.classList.remove("hover-scalable", "hover-pickable", "hover-draggable");
-          updateHoverPill();
         }
       });
 
