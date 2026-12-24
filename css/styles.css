@@ -417,6 +417,17 @@ main {
   background: var(--surface-elev);
 }
 
+.btn-clear-records {
+  color: var(--ink-secondary);
+  border-color: var(--border);
+  padding: 0.68rem 1.02rem;
+}
+
+.btn-clear-records:hover {
+  color: var(--accent-coral);
+  border-color: color-mix(in srgb, var(--accent-coral) 55%, var(--border));
+}
+
 .hero-stage-wrap {
   display: flex;
   flex-direction: column;
@@ -1431,6 +1442,39 @@ main {
   line-height: 1.6;
 }
 
+.modal-card-sm {
+  max-width: 410px;
+}
+
+.clear-egg-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin: 0 0 1.25rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.83rem;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.2s;
+}
+
+.clear-egg-option:hover {
+  border-color: var(--accent-gold);
+}
+
+.clear-egg-option input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent-coral);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .modal-actions {
   display: flex;
   flex-direction: column;
@@ -1439,6 +1483,15 @@ main {
 
 .modal-actions .btn {
   justify-content: center;
+}
+
+.modal-actions-row {
+  flex-direction: row;
+  justify-content: center;
+}
+
+.modal-actions-row .btn {
+  flex: 1;
 }
 
 #shikakuView {

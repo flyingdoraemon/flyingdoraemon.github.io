@@ -1517,6 +1517,11 @@ window.HeroSanctuary = (function () {
     },
 
     setMode,
+    resetMainOnly() {
+      main.rot1 = 0; main.rot1Anim = 0; main.liftZ = 0; main.liftAnim = 0; main.rot3 = 0; main.rot3Anim = 0;
+      main.idaNode = "start"; main.path = []; main.walkFrom = null; main.walkTo = null; mainWon = false;
+      syncCaption();
+    },
     resetAll() {
       mode = "main";
       main.rot1 = 0; main.rot1Anim = 0; main.liftZ = 0; main.liftAnim = 0; main.rot3 = 0; main.rot3Anim = 0;

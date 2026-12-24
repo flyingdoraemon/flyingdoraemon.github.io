@@ -799,10 +799,10 @@ window.AkariPuzzle = (function () {
 
       if (!rafId) rafId = requestAnimationFrame(render);
     },
-    repairSecretBulb(solvedBonus = false) {
+    repairSecretBulb(solvedBonus = null) {
       bulbBroken = false;
       bulbClicks = 0;
-      if (solvedBonus) bulbFixedBonus = true;
+      if (typeof solvedBonus === "boolean") bulbFixedBonus = solvedBonus;
       syncSecretBulbEl();
     },
     forceSolveVisual,

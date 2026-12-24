@@ -345,7 +345,7 @@
 
     const quickBtn = document.getElementById("quickUnlockBtn");
     if (quickBtn) {
-      quickBtn.innerHTML = count === 3 ? "<span>✦ 已全部展开</span>" : "<span>全部直接展开</span>";
+      quickBtn.innerHTML = count === 3 ? "<span>✦ 已全部解锁</span>" : "<span>全部解锁</span>";
     }
 
     for (const id of ["akari", "sizeable", "linelight"]) {
@@ -564,24 +564,69 @@
       setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
     });
 
-    document.getElementById("resetAllBtn")?.addEventListener("click", () => {
-      unlocked = {
-        akari: false,
-        sizeable: false,
-        linelight: false,
-        bulbShikaku: false,
-        turtle: false,
-        linelightSecret: false,
-      };
+    // Reset helper: clears main progress; optionally also clears all 3 manually-unlocked Easter eggs
+    function performClearRecords(alsoClearEggs = false) {
+      unlocked = alsoClearEggs
+        ? { akari: false, sizeable: false, linelight: false, bulbShikaku: false, turtle: false, linelightSecret: false }
+        : { ...unlocked, akari: false, sizeable: false, linelight: false };
       saveUnlocks();
+
       window.AkariPuzzle.reset();
-      window.AkariPuzzle.repairSecretBulb(false);
-      window.SizeablePuzzle.reset(true);
-      window.LinelightPuzzle.reset(true);
-      window.ShikakuPuzzle?.reset();
-      window.HeroSanctuary.resetAll();
+      if (alsoClearEggs) {
+        window.AkariPuzzle.repairSecretBulb(false);
+        window.ShikakuPuzzle?.reset();
+      }
+      window.SizeablePuzzle.reset(alsoClearEggs);
+      window.LinelightPuzzle.reset(alsoClearEggs);
+      if (alsoClearEggs) window.HeroSanctuary.resetAll();
+      else window.HeroSanctuary.resetMainOnly();
+
       syncUi();
+      window.ChimeAudio.tap(2);
+    }
+
+    // Clear Records Modal (when Easter eggs have been found, offers an explicit checkbox to also clear Easter eggs)
+    const clearModal = document.getElementById("clearRecordsModal");
+    const clearDesc = document.getElementById("clearRecordsDesc");
+    const clearEggWrap = document.getElementById("clearEggOptionWrap");
+    const clearEggsCb = document.getElementById("clearEggsCheckbox");
+
+    function handleClearRecordsClick() {
+      const secretCount = ["bulbShikaku", "turtle", "linelightSecret"].filter((k) => unlocked[k]).length;
+      if (secretCount === 0) {
+        performClearRecords(false);
+        return;
+      }
+      if (clearEggsCb) clearEggsCb.checked = false;
+      if (clearEggWrap) clearEggWrap.hidden = false;
+      if (clearDesc) {
+        clearDesc.textContent =
+          secretCount === 3
+            ? "将重置三座主碑与纪念碑谷主章的游玩进度。你已发现全部 3 个隐藏彩蛋，默认保留。"
+            : `将重置三座主碑与纪念碑谷主章的游玩进度。目前已发现 ${secretCount} / 3 个隐藏彩蛋，默认保留。`;
+      }
+      if (clearModal) clearModal.hidden = false;
+      window.ChimeAudio.tap(4);
+    }
+
+    const closeClearModal = () => {
+      if (clearModal) clearModal.hidden = true;
+    };
+
+    document.getElementById("clearRecordsBtn")?.addEventListener("click", handleClearRecordsClick);
+    document.getElementById("resetAllBtn")?.addEventListener("click", () => {
+      handleClearRecordsClick();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    document.getElementById("closeClearModal")?.addEventListener("click", closeClearModal);
+    document.getElementById("cancelClearBtn")?.addEventListener("click", closeClearModal);
+    clearModal?.addEventListener("click", (e) => {
+      if (e.target === clearModal) closeClearModal();
+    });
+    document.getElementById("confirmClearBtn")?.addEventListener("click", () => {
+      const wipeEggs = Boolean(clearEggsCb && clearEggsCb.checked);
+      closeClearModal();
+      performClearRecords(wipeEggs);
     });
 
     syncUi();

@@ -96,7 +96,10 @@
               <span aria-hidden="true">↓</span>
             </a>
             <button class="btn btn-ghost" id="quickUnlockBtn" type="button">
-              <span>全部直接展开</span>
+              <span>全部解锁</span>
+            </button>
+            <button class="btn btn-ghost btn-clear-records" id="clearRecordsBtn" type="button">
+              <span>清除记录</span>
             </button>
           </div>
         </div>
@@ -278,6 +281,23 @@
       </div>
     </footer>
   </main>
+
+  <!-- Clear Play Records Confirmation Modal (offers optional checkbox to also clear Easter eggs) -->
+  <div class="modal-backdrop" id="clearRecordsModal" hidden role="dialog" aria-modal="true" aria-labelledby="clearRecordsTitle">
+    <div class="modal-card modal-card-sm">
+      <button class="modal-close" id="closeClearModal" type="button" aria-label="关闭窗口">✕</button>
+      <h3 class="modal-title" id="clearRecordsTitle">清除游玩记录</h3>
+      <p class="modal-desc" id="clearRecordsDesc">将重置三座主碑与纪念碑谷主章的游玩进度，彩蛋默认保留。</p>
+      <label class="clear-egg-option" id="clearEggOptionWrap">
+        <input type="checkbox" id="clearEggsCheckbox" />
+        <span>顺便清除所有隐藏彩蛋（含纪念碑谷隐藏章）</span>
+      </label>
+      <div class="modal-actions modal-actions-row">
+        <button class="btn btn-ghost" id="cancelClearBtn" type="button">取消</button>
+        <button class="btn btn-primary" id="confirmClearBtn" type="button">确认清除</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Broken Bulb Compensation Modal (Akari 5-click Easter Egg -> Shikaku from pzplus) -->
   <div class="modal-backdrop" id="brokenBulbModal" hidden role="dialog" aria-modal="true" aria-labelledby="brokenBulbTitle">
