@@ -581,9 +581,21 @@ main {
   overflow: hidden;
   border: 1px solid var(--border);
   position: relative;
-  /* Serene Sakura twilight-blush sky backdrop */
-  background: radial-gradient(circle at 70% 18%, #4b3d59 0%, #2d2942 52%, #1d1c2e 100%);
+  background: linear-gradient(180deg, #98c7dc 0%, #d4e8ec 58%, #f1eadf 100%);
+  transition: background 0.65s ease;
   user-select: none;
+}
+
+.sizeable-3d-wrap[data-season="winter"] {
+  background: linear-gradient(180deg, #5d7ea6 0%, #a5c3db 55%, #dce8f2 100%);
+}
+
+.sizeable-3d-wrap[data-season="spring"] {
+  background: linear-gradient(180deg, #7ec0d9 0%, #c8e7ea 56%, #f0efe4 100%);
+}
+
+.sizeable-3d-wrap[data-season="autumn"] {
+  background: linear-gradient(180deg, #cf8363 0%, #ebb984 56%, #f5e2c6 100%);
 }
 
 #sizeableCanvas {

@@ -255,7 +255,7 @@
     saveUnlocks();
     renderTurtlePanel();
     syncUi();
-    showToast("🐢 在樱花岛石墙后找到了隐藏小乌龟！");
+    showToast("🐢 在春季草皮暗格里找到了隐藏小乌龟！");
   }
 
   function initTheme() {

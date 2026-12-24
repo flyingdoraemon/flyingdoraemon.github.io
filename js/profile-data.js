@@ -26,6 +26,14 @@ window.PROFILE_DATA = {
           extraLink: { label: "总存档", url: "https://archive.cipherpuzzles.com/" },
         },
         {
+          icon: "🦋",
+          tag: "2026",
+          title: "P&KU 3（中）",
+          desc: "北大解谜协会 · 囚于??的七日谈（中）模拟存档",
+          url: "https://pnku3-playground.pkupuzzle.art/",
+          extraLink: { label: "Puzzles Wiki", url: "https://www.puzzles.wiki/wiki/Puzzle_and_Key_Universe_3_(Part_2)" },
+        },
+        {
           icon: "🪐",
           tag: "2025",
           title: "Galactic Puzzle Hunt 2025",
@@ -63,7 +71,7 @@ window.PROFILE_DATA = {
     },
   ],
 
-  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（全套自定义 SVG 图标） */
+  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（全套对照官方重绘 SVG 图标） */
   gameCategories: [
     {
       group: "像素 · 四幻神",
@@ -114,18 +122,18 @@ window.PROFILE_DATA = {
         { name: "森林", iconKey: "forest", url: "" },
         { name: "森林之子", iconKey: "sotf", url: "" },
         { name: "几何冲刺", iconKey: "gd", url: "" },
-        { name: "Ori 系列", iconKey: "ori", url: "" },
+        { name: "精灵与森林 / 精灵与萤火意志 (Ori)", iconKey: "ori", url: "" },
         { name: "幻兽帕鲁", iconKey: "palworld", url: "" },
         { name: "糖豆人", iconKey: "fallguys", url: "" },
       ],
     },
   ],
 
-  /* 碑 II 隐藏彩蛋 · Sakura 樱花岛墙后小乌龟 🐢 */
+  /* 碑 II 隐藏彩蛋 · Seasons 四季岛春季草皮暗格小乌龟 🐢 */
   turtleEasterEgg: {
     badge: "SECRET · 🐢",
-    title: "你在樱花岛石墙后找到了隐藏小乌龟！",
-    desc: "致敬 Sizeable Level 2-4 Sakura 敲锣台后方暗墙里的小乌龟——彩蛋内容待后续设计。",
+    title: "你在春季草皮暗格里找到了隐藏小乌龟！",
+    desc: "致敬 Sizeable Level 1-5 Seasons 春季草皮底下的隐藏小乌龟——彩蛋内容待后续设计。",
   },
 
   /* 碑 III · Linelight 解锁：个人经历 & 公开 GitHub 仓库 */

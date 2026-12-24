@@ -1,22 +1,24 @@
 /**
- * 碑 II · 1:1 复刻原版 Sizeable Level 2-4：Sakura（樱花岛 · 第 10 关）
+ * 碑 II · 1:1 复刻原版 Sizeable Level 1-5：Seasons（四季岛）
  *
- * 原版完整机制还原（纯悬停滚轮缩放 + 360° 拖拽旋转视角 + 点击拾取）：
- *  1. 🥁 铜锣(L) + 🪙 铙钹(L) + 🔔 后方铜钟(S) 降低锣架使锣钹共鸣撞击 → 🐉 青石龙苏醒喷火焚烧樱花树 → 露【光柱 #1】
- *  2. 🔔 右侧铜钟(S) 降下锣架后方暗墙石块 → 墙内露出原版位置【隐藏小乌龟 🐢】（点击后弹跳消失）
- *  3. 🔔 左侧铜钟(L) 升起和风屋社前方的草坪石台 → 岛屿底层石基下露出【光柱 #2】
- *  4. 🔔 左侧铜钟(M) + 🔔 右侧铜钟(M) 调齐石阶连通屋社门口 → 和风移门向两侧滑开，露出屋内【光柱 #3】
+ * 极度直观的三物件四季机关（光标悬停滚轮直接缩放 + 360° 旋转视角）：
+ *  - ☀️ 太阳：S=冬❄️ / M=春🌸 / L=秋🍁（滚轮一滚，全岛地表、树叶、池塘冰面与飘落粒子即时变季！）
+ *    1. 调至【秋 L】：角落阶梯石柱降下 → 露出【光柱 #1】
+ *    2. 调至【冬 S】→ 滚轮放大雪球至 L 堆成戴礼帽的大雪人 → 再调至【秋 L】雪人融化留下黑色礼帽 → 点击礼帽掉出【光柱 #2】
+ *    3. 滚轮放大角落【大树】至 L → 调至【春 M】招来蓝色小鸟筑巢 → 调至【冬 S】树叶落光，点击鸟巢中的【光柱 #3】
+ *    4. 🐢 隐藏小乌龟（原版位置：春季草皮暗格）：太阳处于【春 M】时旋转到岛屿侧背面，草皮暗格敞开露出绿色小乌龟（点击消失）！
  */
 window.SizeablePuzzle = (function () {
   const T = window.THREE;
 
   const SCALES = {
-    gong:      [0.56, 0.92, 1.34],
-    cymbal:    [0.56, 0.92, 1.34],
-    bellBack:  [0.54, 0.90, 1.28],
-    bellLeft:  [0.54, 0.90, 1.28],
-    bellRight: [0.54, 0.90, 1.28],
+    sun:     [0.54, 0.90, 1.32], // 0=Winter, 1=Spring, 2=Autumn
+    tree:    [0.48, 0.85, 1.26],
+    snowman: [0.58, 0.92, 1.24],
   };
+
+  const SEASON_NAMES = ["winter", "spring", "autumn"];
+  const SEASON_LABELS = ["❄️ 冬", "🌸 春", "🍁 秋"];
 
   let canvas = null;
   let renderer = null;
@@ -26,19 +28,20 @@ window.SizeablePuzzle = (function () {
   let lastTs = 0;
 
   // 360° Damped Orbit Camera
-  let targetAzimuth = 0.62;
-  let azimuth = 0.62;
+  let targetAzimuth = 0.68;
+  let azimuth = 0.68;
   let targetPolar = 0.96;
   let polar = 0.96;
-  const CAM_RADIUS = 16.2;
+  const CAM_RADIUS = 15.8;
 
-  // Authentic Level 2-4 Sakura state
-  let sizes = { gong: 0, cymbal: 0, bellBack: 2, bellLeft: 0, bellRight: 2 };
+  // Puzzle state (starts in Spring so the very first scroll on Sun switches to Winter or Autumn!)
+  let sizes = { sun: 1, tree: 0, snowman: 0 };
   let hoveredObj = null;
   let hoveredPick = null;
-  let dragonFired = false;
-  let treeBurnProgress = 0; // 0 = lush sakura, 1 = burned away
-  let fireTimer = 0;
+  let snowmanBuilt = false;
+  let hatReady = false;
+  let hatOpened = false;
+  let nestBuilt = false;
   let pillarsFound = { p1: false, p2: false, p3: false };
   let turtleFound = false;
   let turtleVanishT = 0;
@@ -46,26 +49,31 @@ window.SizeablePuzzle = (function () {
   let onSolveCb = null;
   let onTurtleCb = null;
 
-  // Dynamic 3D scene references
+  // 3D refs
   const objGroups = {};
   const pillarObjs = {};
-  let gongPlatform = null;
-  let leftLawnBlock = null;
-  let rightStepBlock = null;
-  let backWallBlock = null;
-  let sakuraTree = null;
-  let dragonEyes = [];
-  let dragonMouthPos = new T.Vector3(1.1, 1.35, -0.55);
-  let doorLeft = null;
-  let doorRight = null;
-  let pathGlowStrips = [];
+  const seasonGroundMats = [];
+  let pondMat = null;
+  let sunMat = null;
+  let treeCanopyGroup = null;
+  let treeCanopyMats = [];
+  let birdGroup = null;
+  let nestGroup = null;
+  let cornerBlock = null;
+  let turfDoor = null;
+  let snowmanMid = null;
+  let snowmanTop = null;
+  let snowmanHatOnHead = null;
+  let puddleMesh = null;
+  let droppedHat = null;
   let hoverRing = null;
   let turtleGroup = null;
   let altarBeacon = null;
   let altarLight = null;
+  let keyLight = null;
   const socketPads = [];
   const particles = [];
-  const petals = [];
+  const weatherFlakes = [];
 
   const raycaster = new T.Raycaster();
   const pointer = new T.Vector2();
@@ -74,33 +82,35 @@ window.SizeablePuzzle = (function () {
   let prevX = 0;
   let prevY = 0;
 
+  // Color targets per season (Winter / Spring / Autumn)
+  const C_GROUND = [new T.Color(0xeef6fc), new T.Color(0x7ec27b), new T.Color(0xd9904c)];
+  const C_CANOPY = [new T.Color(0xdceaf5), new T.Color(0x5eb36e), new T.Color(0xe0753d)];
+  const C_POND   = [new T.Color(0xc5e4f5), new T.Color(0x47bcd0), new T.Color(0x4f9fb5)];
+  const C_SUN    = [new T.Color(0xdbefff), new T.Color(0xffe178), new T.Color(0xff9f45)];
+  const C_FLAKE  = [0xffffff, 0xffc6da, 0xe86b35];
+
   function flatMat(color, opts = {}) {
     return new T.MeshStandardMaterial({
       color,
       roughness: opts.roughness ?? 0.78,
-      metalness: opts.metalness ?? 0.06,
+      metalness: opts.metalness ?? 0.05,
       flatShading: true,
       ...opts,
     });
   }
 
-  function isDragonTriggered() {
-    return dragonFired || (sizes.gong === 2 && sizes.cymbal === 2 && sizes.bellBack === 0);
-  }
-  function isTurtleWallLowered() {
-    return sizes.bellRight === 0;
-  }
-  function isFrontLawnLifted() {
-    return sizes.bellLeft === 2;
-  }
-  function isPathAligned() {
-    return sizes.bellLeft === 1 && sizes.bellRight === 1;
-  }
-  function pillarCount() {
-    return Object.values(pillarsFound).filter(Boolean).length;
+  const seasonIdx = () => sizes.sun; // 0=Winter, 1=Spring, 2=Autumn
+  const isWinter = () => sizes.sun === 0;
+  const isSpring = () => sizes.sun === 1;
+  const isAutumn = () => sizes.sun === 2;
+  const pillarCount = () => Object.values(pillarsFound).filter(Boolean).length;
+
+  function syncSeasonBackdrop() {
+    const wrap = document.getElementById("sizeable3DWrap");
+    if (wrap) wrap.setAttribute("data-season", SEASON_NAMES[seasonIdx()]);
   }
 
-  function spawnBurst(pos, color = 0xffe49c, count = 10, spread = 1.4) {
+  function spawnBurst(pos, color = 0xffe49c, count = 11, spread = 1.4) {
     const geo = new T.IcosahedronGeometry(0.1, 0);
     for (let i = 0; i < count; i++) {
       const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.92 }));
@@ -111,52 +121,6 @@ window.SizeablePuzzle = (function () {
       scene.add(m);
       particles.push({ mesh: m, vel, gravity: 4.5, life: 0, maxLife: 0.52 + Math.random() * 0.22 });
     }
-  }
-
-  function spawnFireParticle() {
-    const col = Math.random() > 0.4 ? 0xff7b2e : 0xffd257;
-    const m = new T.Mesh(
-      new T.IcosahedronGeometry(0.12 + Math.random() * 0.07, 0),
-      new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 })
-    );
-    m.position.copy(dragonMouthPos);
-    const target = new T.Vector3(1.85, 0.95, 1.35);
-    const dir = target.sub(dragonMouthPos).normalize();
-    const vel = dir.multiplyScalar(3.6 + Math.random() * 0.8);
-    vel.x += (Math.random() - 0.5) * 0.5;
-    vel.y += (Math.random() - 0.5) * 0.45;
-    vel.z += (Math.random() - 0.5) * 0.5;
-    scene.add(m);
-    particles.push({ mesh: m, vel, gravity: -0.6, life: 0, maxLife: 0.65 });
-  }
-
-  function buildBellMesh(frameColor, bellColor) {
-    const group = new T.Group();
-    // Miniature Japanese wooden bell frame (does not scale, bell hangs inside!)
-    const postMat = flatMat(frameColor);
-    const postL = new T.Mesh(new T.BoxGeometry(0.1, 0.98, 0.1), postMat);
-    postL.position.set(-0.34, 0.49, 0); postL.castShadow = true;
-    const postR = postL.clone(); postR.position.x = 0.34;
-    const beam = new T.Mesh(new T.BoxGeometry(0.92, 0.12, 0.16), postMat);
-    beam.position.set(0, 0.98, 0); beam.castShadow = true;
-    const cap = new T.Mesh(new T.BoxGeometry(1.06, 0.08, 0.24), flatMat(0x3a4354));
-    cap.position.set(0, 1.07, 0);
-    group.add(postL, postR, beam, cap);
-
-    // Scalable Bronze Bell hanging from top beam
-    const visual = new T.Group();
-    visual.position.set(0, 0.62, 0);
-    const bellMat = flatMat(bellColor, { metalness: 0.28, roughness: 0.45 });
-    const body = new T.Mesh(new T.CylinderGeometry(0.16, 0.26, 0.44, 8), bellMat);
-    body.castShadow = true;
-    const crown = new T.Mesh(new T.SphereGeometry(0.16, 8, 6), bellMat);
-    crown.position.y = 0.2;
-    const rim = new T.Mesh(new T.TorusGeometry(0.25, 0.035, 6, 10), flatMat(0xf0c76e, { metalness: 0.35 }));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = -0.21;
-    visual.add(body, crown, rim);
-    group.add(visual);
-    return { group, visual };
   }
 
   function buildTurtleMesh() {
@@ -186,12 +150,24 @@ window.SizeablePuzzle = (function () {
       foot.position.set(fx, 0.04, fz);
       g.add(foot);
     }
-    const hit = new T.Mesh(new T.SphereGeometry(0.4, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    const hit = new T.Mesh(new T.SphereGeometry(0.42, 8, 8), new T.MeshBasicMaterial({ visible: false }));
     hit.position.y = 0.15;
     g.add(hit);
-
     g.traverse((ch) => { ch.userData.pickType = "turtle"; });
     return g;
+  }
+
+  function buildTopHat() {
+    const h = new T.Group();
+    const hatMat = flatMat(0x282b34);
+    const brim = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.06, 10), hatMat);
+    brim.position.y = 0.03; brim.castShadow = true;
+    const crown = new T.Mesh(new T.CylinderGeometry(0.2, 0.22, 0.34, 10), hatMat);
+    crown.position.y = 0.22; crown.castShadow = true;
+    const ribbon = new T.Mesh(new T.CylinderGeometry(0.222, 0.226, 0.08, 10), flatMat(0xd94e45));
+    ribbon.position.y = 0.11;
+    h.add(brim, crown, ribbon);
+    return h;
   }
 
   function buildScene() {
@@ -199,360 +175,322 @@ window.SizeablePuzzle = (function () {
     camera = new T.PerspectiveCamera(29, 16 / 10, 0.1, 120);
     updateCamera(1);
 
-    // Warm Japanese dusk-blush Sakura lighting
-    const hemi = new T.HemisphereLight(0xffeef4, 0x5c5b7a, 1.2);
+    const hemi = new T.HemisphereLight(0xfff9f0, 0x678399, 1.15);
     scene.add(hemi);
 
-    const key = new T.DirectionalLight(0xfff1dc, 1.38);
-    key.position.set(8, 14, 9);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.camera.near = 2;
-    key.shadow.camera.far = 34;
-    key.shadow.camera.left = -6.8;
-    key.shadow.camera.right = 6.8;
-    key.shadow.camera.top = 6.8;
-    key.shadow.camera.bottom = -6.8;
-    key.shadow.bias = -0.0008;
-    scene.add(key);
+    keyLight = new T.DirectionalLight(0xfff4df, 1.38);
+    keyLight.position.set(8, 14, 9);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 34;
+    keyLight.shadow.camera.left = -6.8;
+    keyLight.shadow.camera.right = 6.8;
+    keyLight.shadow.camera.top = 6.8;
+    keyLight.shadow.camera.bottom = -6.8;
+    keyLight.shadow.bias = -0.0008;
+    scene.add(keyLight);
 
-    const rim = new T.DirectionalLight(0xf6b8cf, 0.55);
+    const rim = new T.DirectionalLight(0xb2d8f0, 0.48);
     rim.position.set(-8, 6, -9);
     scene.add(rim);
 
-    // Drifting Low-Poly Sakura Petals!
-    const petalGeo = new T.BoxGeometry(0.11, 0.018, 0.07);
-    const petalColors = [0xffb7d1, 0xffd2e3, 0xf79ebe];
-    for (let i = 0; i < 30; i++) {
-      const pm = new T.Mesh(
-        petalGeo,
-        new T.MeshBasicMaterial({ color: petalColors[i % 3], transparent: true, opacity: 0.85 })
+    // Seasonal Falling Weather Particles (Snowflakes / Blossoms / Maple Leaves!)
+    const flakeGeo = new T.BoxGeometry(0.11, 0.025, 0.09);
+    for (let i = 0; i < 36; i++) {
+      const fm = new T.Mesh(
+        flakeGeo,
+        new T.MeshBasicMaterial({ color: C_FLAKE[1], transparent: true, opacity: 0.85 })
       );
-      pm.position.set(
-        (Math.random() - 0.5) * 9,
-        0.5 + Math.random() * 5.2,
-        (Math.random() - 0.5) * 9
-      );
-      scene.add(pm);
-      petals.push({
-        mesh: pm,
-        vy: 0.32 + Math.random() * 0.25,
+      fm.position.set((Math.random() - 0.5) * 9, 0.2 + Math.random() * 5.6, (Math.random() - 0.5) * 9);
+      scene.add(fm);
+      weatherFlakes.push({
+        mesh: fm,
+        vy: 0.36 + Math.random() * 0.28,
         phase: Math.random() * Math.PI * 2,
-        sway: 0.5 + Math.random() * 0.6,
+        sway: 0.6 + Math.random() * 0.6,
       });
     }
 
-    // ---------- Floating Japanese Garden Island Base ----------
+    // ---------- Floating Seasons Island ----------
     const island = new T.Group();
     scene.add(island);
 
-    const underRock = new T.Mesh(new T.CylinderGeometry(4.0, 1.55, 2.35, 8), flatMat(0x5d5768));
+    const underRock = new T.Mesh(new T.CylinderGeometry(3.95, 1.5, 2.35, 8), flatMat(0x7c726c));
     underRock.position.set(0, -1.78, 0);
     underRock.rotation.y = Math.PI / 8;
     island.add(underRock);
 
-    const underTip = new T.Mesh(new T.ConeGeometry(1.42, 1.45, 6), flatMat(0x746d82));
-    underTip.position.set(-0.2, -3.45, 0.15);
+    const underTip = new T.Mesh(new T.ConeGeometry(1.4, 1.45, 6), flatMat(0x94877d));
+    underTip.position.set(0.2, -3.45, -0.2);
     underTip.rotation.x = Math.PI;
     island.add(underTip);
 
-    // Solid Dark-Slate Foundation Slab
-    const baseSlab = new T.Mesh(new T.BoxGeometry(5.8, 0.52, 5.8), flatMat(0x7e8392));
-    baseSlab.position.set(0, -0.5, 0);
-    baseSlab.receiveShadow = true;
-    baseSlab.castShadow = true;
-    island.add(baseSlab);
+    // Warm Earth Middle Layer
+    const soilSlab = new T.Mesh(new T.BoxGeometry(5.65, 0.62, 5.65), flatMat(0x8e6b52));
+    soilSlab.position.set(0, -0.58, 0);
+    soilSlab.receiveShadow = true;
+    soilSlab.castShadow = true;
+    island.add(soilSlab);
 
-    // Fixed Back-Left Terrace supporting Japanese Shrine House
-    const houseTerrace = new T.Mesh(new T.BoxGeometry(2.7, 0.72, 2.55), flatMat(0x88ba87));
-    houseTerrace.position.set(-1.55, 0.12, -1.6);
-    houseTerrace.receiveShadow = true;
-    houseTerrace.castShadow = true;
-    island.add(houseTerrace);
+    // Seasonal Top Meadow Turf (color transitions smoothly Winter/Spring/Autumn!)
+    const gMat1 = flatMat(0x7ec27b);
+    seasonGroundMats.push(gMat1);
+    const mainMeadow = new T.Mesh(new T.BoxGeometry(5.75, 0.28, 5.75), gMat1);
+    mainMeadow.position.set(0, -0.14, 0);
+    mainMeadow.receiveShadow = true;
+    mainMeadow.castShadow = true;
+    island.add(mainMeadow);
 
-    // Front Entry Courtyard (fixed stone garden with stepping stone leading into Left Lawn)
-    const frontDeck = new T.Mesh(new T.BoxGeometry(2.9, 0.36, 1.75), flatMat(0xe7dfd1));
-    frontDeck.position.set(-1.45, -0.06, 2.02);
-    frontDeck.receiveShadow = true;
-    frontDeck.castShadow = true;
-    island.add(frontDeck);
+    // Raised Stone Garden Terrace (Back-Left for Altar & Cozy Cabin)
+    const gMat2 = flatMat(0x7ec27b);
+    seasonGroundMats.push(gMat2);
+    const backTerrace = new T.Mesh(new T.BoxGeometry(3.2, 0.48, 2.4), gMat2);
+    backTerrace.position.set(-1.1, 0.24, -1.55);
+    backTerrace.receiveShadow = true;
+    backTerrace.castShadow = true;
+    island.add(backTerrace);
 
-    // Fixed Right-Front Terrace (holds large Sakura Tree & Dragon)
-    const rightFrontTerrace = new T.Mesh(new T.BoxGeometry(2.7, 0.42, 2.8), flatMat(0x91bf8c));
-    rightFrontTerrace.position.set(1.5, -0.03, 1.45);
-    rightFrontTerrace.receiveShadow = true;
-    rightFrontTerrace.castShadow = true;
-    island.add(rightFrontTerrace);
+    // Cozy Miniature Seasonal Cabin on Back-Left
+    const cabin = new T.Group();
+    cabin.position.set(-2.0, 0.48, -1.85);
+    const cWalls = new T.Mesh(new T.BoxGeometry(1.05, 0.78, 0.92), flatMat(0xf5e9d7));
+    cWalls.position.y = 0.39; cWalls.castShadow = true;
+    const cRoof = new T.Mesh(new T.ConeGeometry(0.88, 0.56, 4), flatMat(0xc46354));
+    cRoof.rotation.y = Math.PI / 4; cRoof.position.y = 1.04; cRoof.castShadow = true;
+    const cWin = new T.Mesh(new T.BoxGeometry(0.26, 0.26, 0.04), new T.MeshBasicMaterial({ color: 0xffe49c }));
+    cWin.position.set(0, 0.42, 0.46);
+    cabin.add(cWalls, cRoof, cWin);
+    island.add(cabin);
 
-    // ---------- Japanese Shrine House (Shoji sliding doors open when Bells align path!) ----------
-    const house = new T.Group();
-    house.position.set(-1.62, 0.48, -1.65);
-    island.add(house);
+    // Small Garden Pond (freezes into pale ice in Winter!)
+    pondMat = new T.MeshStandardMaterial({
+      color: 0x47bcd0,
+      roughness: 0.16,
+      metalness: 0.08,
+      flatShading: true,
+    });
+    const pondRim = new T.Mesh(new T.CylinderGeometry(0.92, 0.98, 0.08, 10), flatMat(0xc4b59e));
+    pondRim.position.set(-1.45, 0.01, 1.35);
+    const pondMesh = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 0.09, 10), pondMat);
+    pondMesh.position.set(-1.45, 0.02, 1.35);
+    island.add(pondRim, pondMesh);
 
-    // House floor & warm glowing interior room
-    const hFloor = new T.Mesh(new T.BoxGeometry(2.05, 0.12, 1.7), flatMat(0x9b6b4c));
-    hFloor.position.y = 0.06; hFloor.receiveShadow = true;
-    house.add(hFloor);
-
-    const wallCream = flatMat(0xf8efe2);
-    const woodRed = flatMat(0xb84942);
-    const roofSlate = flatMat(0x3a4359);
-
-    const wBack = new T.Mesh(new T.BoxGeometry(1.9, 1.15, 0.12), wallCream);
-    wBack.position.set(0, 0.68, -0.74); wBack.castShadow = true;
-    const wLeft = new T.Mesh(new T.BoxGeometry(0.12, 1.15, 1.56), wallCream);
-    wLeft.position.set(-0.9, 0.68, 0); wLeft.castShadow = true;
-    const wRight = wLeft.clone(); wRight.position.x = 0.9;
-    house.add(wBack, wLeft, wRight);
-
-    // Warm interior golden glow back panel
-    const innerGlow = new T.Mesh(
-      new T.PlaneGeometry(1.65, 1.0),
-      new T.MeshBasicMaterial({ color: 0xffe4a6, side: T.DoubleSide })
-    );
-    innerGlow.position.set(0, 0.64, -0.66);
-    house.add(innerGlow);
-
-    // Corner crimson pillars
-    for (const [px, pz] of [[-0.92, 0.74], [0.92, 0.74], [-0.92, -0.74], [0.92, -0.74]]) {
-      const col = new T.Mesh(new T.BoxGeometry(0.14, 1.24, 0.14), woodRed);
-      col.position.set(px, 0.72, pz); col.castShadow = true;
-      house.add(col);
-    }
-
-    // Two Sliding Shoji Doors on front face (z = +0.74)
-    const shojiMat = flatMat(0xfff9f0);
-    const buildShoji = () => {
-      const d = new T.Group();
-      const pane = new T.Mesh(new T.BoxGeometry(0.84, 1.06, 0.06), shojiMat);
-      const frame = new T.Mesh(new T.BoxGeometry(0.88, 1.1, 0.04), woodRed);
-      const barH = new T.Mesh(new T.BoxGeometry(0.84, 0.04, 0.08), woodRed);
-      const barV = new T.Mesh(new T.BoxGeometry(0.04, 1.06, 0.08), woodRed);
-      d.add(frame, pane, barH, barV);
-      return d;
-    };
-    doorLeft = buildShoji();
-    doorLeft.position.set(-0.44, 0.64, 0.73);
-    doorRight = buildShoji();
-    doorRight.position.set(0.44, 0.64, 0.73);
-    house.add(doorLeft, doorRight);
-
-    // Tiered Japanese Pagoda Roof
-    const roof1 = new T.Mesh(new T.ConeGeometry(1.75, 0.56, 4), roofSlate);
-    roof1.rotation.y = Math.PI / 4;
-    roof1.position.set(0, 1.54, 0); roof1.castShadow = true;
-    const roofRidge = new T.Mesh(new T.BoxGeometry(1.42, 0.14, 0.18), flatMat(0xd99e4c));
-    roofRidge.position.set(0, 1.84, 0);
-    house.add(roof1, roofRidge);
-
-    // ---------- 3 Altar Square Pillar Sockets (front-left courtyard) ----------
+    // ---------- Altar + 3 Square Pillar Sockets ----------
     const altar = new T.Group();
-    altar.position.set(-1.7, 0.14, 2.22);
+    altar.position.set(-0.4, 0.52, -1.78);
     island.add(altar);
 
+    const altarDeck = new T.Mesh(new T.BoxGeometry(2.05, 0.14, 0.86), flatMat(0xe8dfd0));
+    altarDeck.receiveShadow = true; altarDeck.castShadow = true;
+    altar.add(altarDeck);
+
     altarBeacon = new T.Mesh(
-      new T.OctahedronGeometry(0.18, 0),
-      new T.MeshStandardMaterial({ color: 0xffe492, emissive: 0xdf9e42, emissiveIntensity: 0.2, flatShading: true })
+      new T.OctahedronGeometry(0.2, 0),
+      new T.MeshStandardMaterial({ color: 0xffe492, emissive: 0xdf9e42, emissiveIntensity: 0.18, flatShading: true })
     );
-    altarBeacon.position.set(0, 0.85, 0.45);
+    altarBeacon.position.set(0, 0.86, -0.35);
     altar.add(altarBeacon);
 
     altarLight = new T.PointLight(0xffda7b, 0, 6);
-    altarLight.position.set(-1.7, 1.2, 2.4);
+    altarLight.position.set(-0.4, 1.4, -2.0);
     island.add(altarLight);
 
     const socketWorldPos = [];
     for (let i = 0; i < 3; i++) {
-      const sx = -0.62 + i * 0.62;
+      const sx = -0.6 + i * 0.6;
       const pad = new T.Mesh(
-        new T.BoxGeometry(0.42, 0.06, 0.42),
+        new T.BoxGeometry(0.4, 0.05, 0.4),
         flatMat(0xd1c2ad, { emissive: 0xdf9e42, emissiveIntensity: 0.08 })
       );
-      pad.position.set(sx, 0, 0);
+      pad.position.set(sx, 0.09, 0.06);
       pad.receiveShadow = true;
       altar.add(pad);
       socketPads.push(pad);
-      socketWorldPos.push(new T.Vector3(-1.7 + sx, 0.54, 2.22));
+      socketWorldPos.push(new T.Vector3(-0.4 + sx, 0.96, -1.72));
     }
 
-    // ---------- Movable Terrain Block A (controlled by LEFT BELL!) ----------
-    // At bellLeft=L -> rises high, revealing Pillar #2 hidden at island base underneath!
-    // At bellLeft=M -> aligns flush as stepping path leading straight to Shrine House doors!
-    leftLawnBlock = new T.Group();
-    leftLawnBlock.position.set(-1.45, -0.1, 0.42);
-    const lawnTop = new T.Mesh(new T.BoxGeometry(2.35, 0.55, 1.4), flatMat(0x8bc08b));
-    lawnTop.receiveShadow = true; lawnTop.castShadow = true;
-    const stoneStepA = new T.Mesh(new T.BoxGeometry(0.75, 0.08, 1.28), flatMat(0xebe3d6, { emissive: 0xdf9e42, emissiveIntensity: 0 }));
-    stoneStepA.position.set(-0.15, 0.3, 0);
-    pathGlowStrips.push(stoneStepA);
-    leftLawnBlock.add(lawnTop, stoneStepA);
-    island.add(leftLawnBlock);
+    // ---------- Corner Lowering Block (Autumn Sun=L lowers it -> Pillar #1!) ----------
+    const cornerBase = new T.Mesh(new T.BoxGeometry(1.15, 0.12, 1.15), flatMat(0xc9b9a3));
+    cornerBase.position.set(2.02, 0.04, 1.98);
+    island.add(cornerBase);
 
-    // ---------- Movable Terrain Block B (controlled by RIGHT BELL!) ----------
-    // At bellRight=M -> aligns flush connecting front courtyard & left path to Shrine porch!
-    rightStepBlock = new T.Group();
-    rightStepBlock.position.set(-0.22, 0.4, 1.22);
-    const stepBase = new T.Mesh(new T.BoxGeometry(0.92, 0.48, 0.92), flatMat(0x95c391));
-    stepBase.receiveShadow = true; stepBase.castShadow = true;
-    const stoneStepB = new T.Mesh(new T.BoxGeometry(0.68, 0.08, 0.68), flatMat(0xebe3d6, { emissive: 0xdf9e42, emissiveIntensity: 0 }));
-    stoneStepB.position.y = 0.26;
-    pathGlowStrips.push(stoneStepB);
-    rightStepBlock.add(stepBase, stoneStepB);
-    island.add(rightStepBlock);
+    cornerBlock = new T.Mesh(new T.BoxGeometry(1.22, 1.05, 1.22), flatMat(0xb8aea2));
+    cornerBlock.position.set(2.02, 0.56, 1.98);
+    cornerBlock.castShadow = true;
+    cornerBlock.receiveShadow = true;
+    island.add(cornerBlock);
 
-    // ---------- Movable Back Wall Block behind Gong (controlled by RIGHT BELL = S -> reveals Turtle 🐢!) ----------
-    // Secret alcove recess behind gong mechanism (authentic Sakura Level 2-4 turtle spot!)
-    const turtleAlcove = new T.Mesh(new T.BoxGeometry(1.05, 0.14, 0.9), flatMat(0x5b6172));
-    turtleAlcove.position.set(1.65, -0.18, -2.35);
-    island.add(turtleAlcove);
+    // ---------- Spring Turf Secret Nook on Back Side (Spring Sun=M opens -> Hidden Turtle 🐢!) ----------
+    const nookFloor = new T.Mesh(new T.BoxGeometry(1.15, 0.16, 0.95), flatMat(0x5b6a5d));
+    nookFloor.position.set(0.35, -0.52, -3.12);
+    island.add(nookFloor);
 
     turtleGroup = buildTurtleMesh();
-    turtleGroup.position.set(1.65, -0.1, -2.35);
-    turtleGroup.rotation.y = Math.PI; // facing outward toward back of island!
+    turtleGroup.position.set(0.35, -0.42, -3.12);
+    turtleGroup.rotation.y = Math.PI;
     island.add(turtleGroup);
 
-    backWallBlock = new T.Mesh(new T.BoxGeometry(1.22, 1.15, 0.98), flatMat(0x8b92a3));
-    backWallBlock.position.set(1.65, 0.38, -2.35);
-    backWallBlock.castShadow = true;
-    backWallBlock.receiveShadow = true;
-    island.add(backWallBlock);
+    const doorMat = flatMat(0x7ec27b);
+    seasonGroundMats.push(doorMat);
+    turfDoor = new T.Mesh(new T.BoxGeometry(1.24, 0.72, 1.02), doorMat);
+    turfDoor.position.set(0.35, -0.18, -3.12);
+    turfDoor.castShadow = true;
+    island.add(turfDoor);
 
-    // ---------- Gong Mechanism Platform (controlled by BACK BELL = S -> lowers Gong onto Cymbal!) ----------
-    // Static Cymbal pedestal on island floor (x=1.65, z=-1.15)
-    const cymbalStand = new T.Mesh(new T.CylinderGeometry(0.18, 0.28, 0.42, 7), flatMat(0x8d553a));
-    cymbalStand.position.set(1.65, -0.02, -1.15);
-    cymbalStand.castShadow = true;
-    island.add(cymbalStand);
-
-    // Object: 🪙 CYMBAL (bottom brass disc)
-    const cymbalGroup = new T.Group();
-    const cymbalVisual = new T.Group();
-    const cymDisc = new T.Mesh(new T.CylinderGeometry(0.42, 0.46, 0.08, 12), flatMat(0xe8be5a, { metalness: 0.35, roughness: 0.4 }));
-    const cymKnob = new T.Mesh(new T.SphereGeometry(0.12, 8, 6), flatMat(0xf7d882, { metalness: 0.4 }));
-    cymKnob.position.y = 0.06;
-    cymDisc.castShadow = true;
-    cymbalVisual.add(cymDisc, cymKnob);
-    cymbalGroup.position.set(1.65, 0.24, -1.15);
-    cymbalGroup.add(cymbalVisual);
-    tagInteractive(cymbalGroup, "cymbal");
-    scene.add(cymbalGroup);
-    registerObj("cymbal", cymbalGroup, cymbalVisual, SCALES.cymbal[sizes.cymbal]);
-
-    // Movable Gong Overhead Frame (descends smoothly when bellBack = S!)
-    gongPlatform = new T.Group();
-    gongPlatform.position.set(1.65, 1.35, -1.15);
-    const gPostL = new T.Mesh(new T.BoxGeometry(0.12, 1.25, 0.12), flatMat(0xb84942));
-    gPostL.position.set(-0.68, 0.1, 0); gPostL.castShadow = true;
-    const gPostR = gPostL.clone(); gPostR.position.x = 0.68;
-    const gBeam = new T.Mesh(new T.BoxGeometry(1.58, 0.14, 0.16), flatMat(0xb84942));
-    gBeam.position.set(0, 0.72, 0); gBeam.castShadow = true;
-    gongPlatform.add(gPostL, gPostR, gBeam);
-    scene.add(gongPlatform);
-
-    // Object: 🥁 GONG (hanging inside movable gongPlatform!)
-    const gongGroup = new T.Group();
-    const gongVisual = new T.Group();
-    const gongDisc = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 0.1, 14), flatMat(0xf0bd4f, { metalness: 0.4, roughness: 0.35 }));
-    gongDisc.rotation.x = Math.PI / 2;
-    const gongBoss = new T.Mesh(new T.SphereGeometry(0.15, 8, 8), flatMat(0xffe188, { metalness: 0.45 }));
-    gongBoss.position.z = 0.06;
-    gongDisc.castShadow = true;
-    gongVisual.add(gongDisc, gongBoss);
-    gongGroup.position.set(0, 0.14, 0);
-    gongGroup.add(gongVisual);
-    tagInteractive(gongGroup, "gong");
-    gongPlatform.add(gongGroup);
-    registerObj("gong", gongGroup, gongVisual, SCALES.gong[sizes.gong]);
-
-    // ---------- Emerald Stone Dragon Statue (wakes & breathes fire at Sakura Tree!) ----------
-    const dragon = new T.Group();
-    dragon.position.set(0.88, 0.2, -0.35);
-    dragon.rotation.y = 0.48;
-    const dMat = flatMat(0x4b947a);
-    const dBelly = flatMat(0xe5c77e);
-    const dPed = new T.Mesh(new T.BoxGeometry(0.75, 0.32, 0.75), flatMat(0x7c8291));
-    dPed.position.y = 0.16; dPed.castShadow = true;
-    const dBody = new T.Mesh(new T.CylinderGeometry(0.2, 0.28, 0.95, 6), dMat);
-    dBody.position.set(0, 0.68, 0); dBody.castShadow = true;
-    const dHead = new T.Mesh(new T.BoxGeometry(0.36, 0.3, 0.48), dMat);
-    dHead.position.set(0, 1.18, 0.18); dHead.castShadow = true;
-    const dHornL = new T.Mesh(new T.ConeGeometry(0.05, 0.26, 4), dBelly);
-    dHornL.position.set(-0.12, 1.42, 0.06); dHornL.rotation.x = -0.3;
-    const dHornR = dHornL.clone(); dHornR.position.x = 0.12;
-    const eyeMat = new T.MeshBasicMaterial({ color: 0x263832 });
-    const dEyeL = new T.Mesh(new T.SphereGeometry(0.045, 6, 6), eyeMat.clone());
-    dEyeL.position.set(-0.14, 1.24, 0.36);
-    const dEyeR = new T.Mesh(new T.SphereGeometry(0.045, 6, 6), eyeMat.clone());
-    dEyeR.position.set(0.14, 1.24, 0.36);
-    dragonEyes = [dEyeL, dEyeR];
-    dragon.add(dPed, dBody, dHead, dHornL, dHornR, dEyeL, dEyeR);
-    island.add(dragon);
-    dragonMouthPos.set(1.06, 1.38, -0.05);
-
-    // ---------- Large Low-Poly Sakura Cherry Tree (burned by Dragon -> Pillar #1!) ----------
-    sakuraTree = new T.Group();
-    sakuraTree.position.set(1.85, 0.18, 1.35);
-    const barkMat = flatMat(0x6e4a3d);
-    const trunk = new T.Mesh(new T.CylinderGeometry(0.18, 0.28, 1.35, 6), barkMat);
-    trunk.position.y = 0.67; trunk.castShadow = true;
-    const branch1 = new T.Mesh(new T.CylinderGeometry(0.08, 0.14, 0.78, 5), barkMat);
-    branch1.position.set(0.32, 1.3, 0.12); branch1.rotation.z = -0.6;
-    const branch2 = new T.Mesh(new T.CylinderGeometry(0.08, 0.13, 0.75, 5), barkMat);
-    branch2.position.set(-0.32, 1.25, -0.15); branch2.rotation.z = 0.65;
-    sakuraTree.add(trunk, branch1, branch2);
-
-    const blossomMat1 = flatMat(0xffb8d0);
-    const blossomMat2 = flatMat(0xf493b8);
-    for (const [bx, by, bz, br, mat] of [
-      [0, 1.85, 0, 0.78, blossomMat1],
-      [0.62, 1.62, 0.22, 0.56, blossomMat2],
-      [-0.58, 1.58, -0.25, 0.58, blossomMat1],
-      [0.18, 1.56, -0.48, 0.5, blossomMat2],
-      [-0.18, 1.66, 0.45, 0.52, blossomMat1],
-    ]) {
-      const puff = new T.Mesh(new T.IcosahedronGeometry(br, 1), mat);
-      puff.position.set(bx, by, bz); puff.castShadow = true;
-      sakuraTree.add(puff);
+    // ---------- Object 1: ☀️ SEASON SUN (S=Winter / M=Spring / L=Autumn) ----------
+    const sunGroup = new T.Group();
+    const sunVisual = new T.Group();
+    sunMat = flatMat(0xffe178, { emissive: 0xe8a838, emissiveIntensity: 0.45, roughness: 0.5 });
+    const sunCore = new T.Mesh(new T.IcosahedronGeometry(0.68, 1), sunMat);
+    sunVisual.add(sunCore);
+    // Crisp low-poly sun rays ring
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI * 2 * i) / 8;
+      const ray = new T.Mesh(new T.ConeGeometry(0.11, 0.34, 4), sunMat);
+      ray.position.set(Math.cos(ang) * 0.92, Math.sin(ang) * 0.92, 0);
+      ray.rotation.z = ang - Math.PI / 2;
+      sunVisual.add(ray);
     }
-    island.add(sakuraTree);
+    sunGroup.position.set(3.05, 3.15, -1.65);
+    sunGroup.add(sunVisual);
+    tagInteractive(sunGroup, "sun");
+    scene.add(sunGroup);
+    registerObj("sun", sunGroup, sunVisual, SCALES.sun[sizes.sun]);
 
-    // ---------- 3 Hanging Bronze Bells (Back / Left / Right — authentic Sakura terrain controls!) ----------
-    const bBack = buildBellMesh(0xb84942, 0xc79248); // Crimson frame -> Gong platform
-    bBack.group.position.set(0.22, 0.36, -2.55);
-    tagInteractive(bBack.group, "bellBack");
-    scene.add(bBack.group);
-    registerObj("bellBack", bBack.group, bBack.visual, SCALES.bellBack[sizes.bellBack]);
+    // ---------- Object 2: 🌳 CORNER TREE + SPRING BLUE BIRD & NEST (Pillar #3 in Winter!) ----------
+    const treeGroup = new T.Group();
+    const treeVisual = new T.Group();
+    const trunkMat = flatMat(0x78523d);
+    const trunk = new T.Mesh(new T.CylinderGeometry(0.16, 0.26, 1.55, 6), trunkMat);
+    trunk.position.y = 0.77; trunk.castShadow = true;
+    const b1 = new T.Mesh(new T.CylinderGeometry(0.07, 0.12, 0.78, 5), trunkMat);
+    b1.position.set(0.32, 1.38, 0.1); b1.rotation.z = -0.62;
+    const b2 = new T.Mesh(new T.CylinderGeometry(0.07, 0.11, 0.74, 5), trunkMat);
+    b2.position.set(-0.32, 1.32, -0.1); b2.rotation.z = 0.65;
+    treeVisual.add(trunk, b1, b2);
 
-    const bLeft = buildBellMesh(0x528f78, 0xd4a455); // Jade frame -> Left front lawn
-    bLeft.group.position.set(-2.55, 0.12, 1.02);
-    bLeft.group.rotation.y = Math.PI / 2;
-    tagInteractive(bLeft.group, "bellLeft");
-    scene.add(bLeft.group);
-    registerObj("bellLeft", bLeft.group, bLeft.visual, SCALES.bellLeft[sizes.bellLeft]);
+    // Seasonal foliage canopy (hidden in Winter so Nest + Pillar #3 clearly show!)
+    treeCanopyGroup = new T.Group();
+    const cMat1 = flatMat(0x5eb36e);
+    const cMat2 = flatMat(0x74c67f);
+    treeCanopyMats = [cMat1, cMat2];
+    for (const [cx, cy, cz, cr, m] of [
+      [0, 1.98, 0, 0.76, cMat1],
+      [0.58, 1.72, 0.2, 0.54, cMat2],
+      [-0.56, 1.68, -0.22, 0.56, cMat1],
+      [0.14, 1.66, -0.46, 0.48, cMat2],
+      [-0.14, 1.74, 0.44, 0.5, cMat1],
+    ]) {
+      const puff = new T.Mesh(new T.IcosahedronGeometry(cr, 1), m);
+      puff.position.set(cx, cy, cz); puff.castShadow = true;
+      treeCanopyGroup.add(puff);
+    }
+    treeVisual.add(treeCanopyGroup);
 
-    const bRight = buildBellMesh(0x5d7ca6, 0xd4a455); // Indigo frame -> Right step + Back wall turtle
-    bRight.group.position.set(2.55, 0.18, 0.18);
-    bRight.group.rotation.y = Math.PI / 2;
-    tagInteractive(bRight.group, "bellRight");
-    scene.add(bRight.group);
-    registerObj("bellRight", bRight.group, bRight.visual, SCALES.bellRight[sizes.bellRight]);
+    // Bird Nest nestled cleanly in branch fork (appears when Tree=L in Spring!)
+    nestGroup = new T.Group();
+    nestGroup.position.set(0.32, 1.56, 0.12);
+    const nestCup = new T.Mesh(new T.CylinderGeometry(0.28, 0.2, 0.16, 8), flatMat(0x9a6d45));
+    nestCup.castShadow = true;
+    nestGroup.add(nestCup);
+    nestGroup.visible = false;
+    treeVisual.add(nestGroup);
+
+    // Cute 3D Blue Bird perched on the nest in Spring!
+    birdGroup = new T.Group();
+    birdGroup.position.set(0.32, 1.78, 0.12);
+    const bBody = new T.Mesh(new T.IcosahedronGeometry(0.16, 0), flatMat(0x47a8e5));
+    const bBeak = new T.Mesh(new T.ConeGeometry(0.05, 0.14, 4), flatMat(0xf5b832));
+    bBeak.rotation.x = Math.PI / 2; bBeak.position.set(0, 0.02, 0.18);
+    birdGroup.add(bBody, bBeak);
+    birdGroup.visible = false;
+    treeVisual.add(birdGroup);
+
+    treeGroup.position.set(1.72, 0.0, -1.25);
+    treeGroup.add(treeVisual);
+    tagInteractive(treeGroup, "tree");
+    scene.add(treeGroup);
+    registerObj("tree", treeGroup, treeVisual, SCALES.tree[sizes.tree]);
+
+    // ---------- Object 3: ⛄ WINTER SNOWBALL -> SNOWMAN -> AUTUMN MELT HAT (Pillar #2!) ----------
+    const snowGroup = new T.Group();
+    const snowVisual = new T.Group();
+    const snowMat = flatMat(0xf8fbff);
+    const btnMat = flatMat(0x252830);
+
+    // Base snowball with 2 cute front buttons (visible in Winter!)
+    const sBase = new T.Mesh(new T.IcosahedronGeometry(0.46, 1), snowMat);
+    sBase.position.y = 0.42; sBase.castShadow = true;
+    const btn1 = new T.Mesh(new T.SphereGeometry(0.05, 6, 6), btnMat);
+    btn1.position.set(0, 0.48, 0.44);
+    const btn2 = btn1.clone(); btn2.position.y = 0.34;
+    snowVisual.add(sBase, btn1, btn2);
+
+    // Middle torso snowball (pops on at size M/L!)
+    snowmanMid = new T.Group();
+    const sMid = new T.Mesh(new T.IcosahedronGeometry(0.34, 1), snowMat);
+    sMid.position.y = 0.98; sMid.castShadow = true;
+    const armL = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.45, 5), flatMat(0x744d36));
+    armL.position.set(-0.42, 1.02, 0); armL.rotation.z = 1.1;
+    const armR = armL.clone(); armR.position.x = 0.42; armR.rotation.z = -1.1;
+    snowmanMid.add(sMid, armL, armR);
+    snowmanMid.visible = false;
+    snowVisual.add(snowmanMid);
+
+    // Head + Carrot Nose + Top Hat (pops on at size L!)
+    snowmanTop = new T.Group();
+    const sHead = new T.Mesh(new T.IcosahedronGeometry(0.24, 1), snowMat);
+    sHead.position.y = 1.44; sHead.castShadow = true;
+    const nose = new T.Mesh(new T.ConeGeometry(0.05, 0.22, 5), flatMat(0xf07a2e));
+    nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.44, 0.28);
+    const seL = new T.Mesh(new T.SphereGeometry(0.032, 6, 6), btnMat);
+    seL.position.set(-0.08, 1.5, 0.21);
+    const seR = seL.clone(); seR.position.x = 0.08;
+    snowmanHatOnHead = buildTopHat();
+    snowmanHatOnHead.position.set(0, 1.64, 0);
+    snowmanTop.add(sHead, nose, seL, seR, snowmanHatOnHead);
+    snowmanTop.visible = false;
+    snowVisual.add(snowmanTop);
+
+    snowGroup.position.set(0.35, 0.0, 0.95);
+    snowGroup.add(snowVisual);
+    tagInteractive(snowGroup, "snowman");
+    scene.add(snowGroup);
+    registerObj("snowman", snowGroup, snowVisual, 0.001);
+
+    // Melted Snowman Puddle + Clickable Dropped Top Hat (appears in Autumn after building snowman!)
+    puddleMesh = new T.Mesh(
+      new T.CylinderGeometry(0.72, 0.72, 0.04, 12),
+      new T.MeshStandardMaterial({ color: 0x62c5d8, roughness: 0.15, transparent: true, opacity: 0.85 })
+    );
+    puddleMesh.position.set(0.35, 0.02, 0.95);
+    puddleMesh.visible = false;
+    island.add(puddleMesh);
+
+    droppedHat = buildTopHat();
+    droppedHat.position.set(0.35, 0.04, 0.95);
+    droppedHat.scale.setScalar(1.25);
+    droppedHat.visible = false;
+    const hatHit = new T.Mesh(new T.SphereGeometry(0.45, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    hatHit.position.y = 0.2;
+    droppedHat.add(hatHit);
+    droppedHat.traverse((ch) => { ch.userData.pickType = "hat"; });
+    island.add(droppedHat);
 
     // Hover Highlight Ring
     hoverRing = new T.Mesh(
-      new T.RingGeometry(0.54, 0.66, 22),
-      new T.MeshBasicMaterial({ color: 0xffd27a, side: T.DoubleSide, transparent: true, opacity: 0.9 })
+      new T.RingGeometry(0.62, 0.74, 24),
+      new T.MeshBasicMaterial({ color: 0xffd27a, side: T.DoubleSide, transparent: true, opacity: 0.92 })
     );
     hoverRing.rotation.x = -Math.PI / 2;
     hoverRing.visible = false;
     scene.add(hoverRing);
 
-    // ---------- 3 Collectible Pillars (authentic Sakura locations!) ----------
-    // Pillar #1: Inside burned Sakura Tree
-    createPillar("p1", new T.Vector3(1.85, 0.72, 1.35), socketWorldPos[0], 0xffb3cf);
-    // Pillar #2: Under lifted Left Front Lawn block at island base
-    createPillar("p2", new T.Vector3(-1.45, 0.16, 0.42), socketWorldPos[1], 0x9decf5);
-    // Pillar #3: Inside Japanese Shrine House behind sliding Shoji doors
-    createPillar("p3", new T.Vector3(-1.62, 1.05, -1.55), socketWorldPos[2], 0xffe28f);
+    // ---------- 3 Collectible Monument Pillars ----------
+    createPillar("p1", new T.Vector3(2.02, 0.56, 1.98), socketWorldPos[0], 0xffb36b); // Autumn corner
+    createPillar("p2", new T.Vector3(0.35, 0.52, 0.95), socketWorldPos[1], 0x9decf5); // Melted snowman hat
+    createPillar("p3", new T.Vector3(2.12, 2.28, -1.1), socketWorldPos[2], 0xffe28f); // Winter bird nest
   }
 
   function createPillar(id, homePos, socketPos, accentHex) {
@@ -566,7 +504,7 @@ window.SizeablePuzzle = (function () {
     const cap = new T.Mesh(new T.OctahedronGeometry(0.14, 0), new T.MeshBasicMaterial({ color: accentHex }));
     cap.position.y = 0.46;
     g.add(cap);
-    const hit = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 1.0, 6), new T.MeshBasicMaterial({ visible: false }));
+    const hit = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 1.0, 6), new T.MeshBasicMaterial({ visible: false }));
     g.add(hit);
 
     g.position.copy(homePos);
@@ -604,6 +542,8 @@ window.SizeablePuzzle = (function () {
 
   function scaleObject(id, delta) {
     if (!id || !SCALES[id]) return;
+    if (id === "snowman" && (!isWinter() || hatReady)) return;
+
     const cur = sizes[id];
     const next = Math.max(0, Math.min(2, cur + delta));
     if (next === cur) return;
@@ -613,16 +553,45 @@ window.SizeablePuzzle = (function () {
     entry.squash = delta > 0 ? 0.34 : -0.32;
     const wp = new T.Vector3();
     entry.visual.getWorldPosition(wp);
-    spawnBurst(wp, delta > 0 ? 0xffe49c : 0xffb7d1, 9, 1.3);
+    spawnBurst(wp, delta > 0 ? 0xffe49c : 0xa5e4f5, 10, 1.35);
     window.ChimeAudio.sizeablePop(delta > 0);
 
-    // Check Dragon Awakening (Gong L + Cymbal L + Back Bell S)!
-    if (!dragonFired && sizes.gong === 2 && sizes.cymbal === 2 && sizes.bellBack === 0) {
-      dragonFired = true;
-      spawnBurst(new T.Vector3(1.65, 0.72, -1.15), 0xffe178, 18, 2.0);
-      window.ChimeAudio.gem();
+    if (id === "sun") {
+      syncSeasonBackdrop();
+      // Autumn melts the built snowman into a puddle + clickable Top Hat!
+      if (isAutumn() && snowmanBuilt && !hatReady) {
+        hatReady = true;
+        spawnBurst(new T.Vector3(0.35, 0.4, 0.95), 0x8cdcf5, 14, 1.6);
+        window.ChimeAudio.tap(6);
+      }
+      // Spring with large Tree invites the Blue Bird to build a Nest!
+      if (isSpring() && sizes.tree === 2 && !nestBuilt) {
+        nestBuilt = true;
+        spawnBurst(new T.Vector3(2.12, 2.15, -1.1), 0x85d4ff, 12, 1.4);
+        window.ChimeAudio.tap(7);
+      }
+    } else if (id === "snowman") {
+      if (next === 2) {
+        snowmanBuilt = true;
+        spawnBurst(new T.Vector3(0.35, 1.45, 0.95), 0xffffff, 14, 1.5);
+        window.ChimeAudio.gem();
+      }
+    } else if (id === "tree") {
+      if (next === 2 && isSpring() && !nestBuilt) {
+        nestBuilt = true;
+        spawnBurst(new T.Vector3(2.12, 2.15, -1.1), 0x85d4ff, 12, 1.4);
+        window.ChimeAudio.tap(7);
+      }
     }
+
     updateHoverPill();
+  }
+
+  function clickDroppedHat() {
+    if (!hatReady || hatOpened) return;
+    hatOpened = true;
+    spawnBurst(droppedHat.position.clone().add(new T.Vector3(0, 0.25, 0)), 0xffe08a, 14, 1.5);
+    window.ChimeAudio.tap(7);
   }
 
   function collectPillar(id) {
@@ -671,12 +640,17 @@ window.SizeablePuzzle = (function () {
     if (hoveredPick === "pillar") {
       pill.textContent = "点击拾取光柱";
       pill.hidden = false;
+    } else if (hoveredPick === "hat") {
+      pill.textContent = "点击掀开礼帽";
+      pill.hidden = false;
     } else if (hoveredPick === "turtle") {
       pill.textContent = "🐢 点击！";
       pill.hidden = false;
+    } else if (hoveredObj === "sun") {
+      pill.textContent = `滚轮切季节 · ${SEASON_LABELS[sizes.sun]}`;
+      pill.hidden = false;
     } else if (hoveredObj) {
-      const lbl = ["S", "M", "L"][sizes[hoveredObj]];
-      pill.textContent = `滚轮缩放 · ${lbl}`;
+      pill.textContent = `滚轮缩放 · ${["S", "M", "L"][sizes[hoveredObj]]}`;
       pill.hidden = false;
     } else {
       pill.hidden = true;
@@ -695,10 +669,12 @@ window.SizeablePuzzle = (function () {
       if (ud.pickType === "pillar") {
         const p = pillarObjs[ud.pillarId];
         if (p && p.group.visible && !pillarsFound[ud.pillarId]) return { type: "pillar", id: ud.pillarId };
+      } else if (ud.pickType === "hat") {
+        if (hatReady && !hatOpened && droppedHat.visible) return { type: "hat" };
       } else if (ud.pickType === "turtle") {
-        if (!turtleFound && turtleGroup.visible && isTurtleWallLowered()) return { type: "turtle" };
-        continue;
+        if (!turtleFound && turtleGroup.visible && isSpring()) return { type: "turtle" };
       } else if (ud.pickType === "object") {
+        if (ud.objId === "snowman" && (!isWinter() || hatReady)) continue;
         return { type: "object", id: ud.objId };
       }
     }
@@ -710,89 +686,104 @@ window.SizeablePuzzle = (function () {
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
     lastTs = ts;
     const time = ts * 0.001;
+    const sIdx = seasonIdx();
+    const lerp = Math.min(1, dt * 5.2);
 
     updateCamera(Math.min(1, dt * 8.5));
 
-    // 1. Drifting cherry blossom petals
-    for (const pt of petals) {
-      pt.mesh.position.y -= pt.vy * dt;
-      pt.mesh.position.x += Math.sin(time * pt.sway + pt.phase) * 0.28 * dt;
-      pt.mesh.rotation.x += dt * 1.1;
-      pt.mesh.rotation.z += dt * 0.85;
-      if (pt.mesh.position.y < -1.8) {
-        pt.mesh.position.y = 4.6 + Math.random() * 1.2;
-        pt.mesh.position.x = (Math.random() - 0.5) * 8.5;
-        pt.mesh.position.z = (Math.random() - 0.5) * 8.5;
+    // 1. Smooth seasonal color transitions across the ENTIRE island!
+    seasonGroundMats.forEach((m) => m.color.lerp(C_GROUND[sIdx], lerp));
+    treeCanopyMats.forEach((m, i) => {
+      const c = C_CANOPY[sIdx].clone();
+      if (i === 1) c.offsetHSL(0.01, 0, 0.05);
+      m.color.lerp(c, lerp);
+    });
+    pondMat.color.lerp(C_POND[sIdx], lerp);
+    sunMat.color.lerp(C_SUN[sIdx], lerp);
+    sunMat.emissive.lerp(C_SUN[sIdx], lerp);
+
+    // 2. Seasonal falling weather particles (Snow / Blossoms / Maple Leaves)
+    const flakeColor = C_FLAKE[sIdx];
+    for (const fl of weatherFlakes) {
+      fl.mesh.material.color.setHex(flakeColor);
+      fl.mesh.position.y -= fl.vy * dt;
+      fl.mesh.position.x += Math.sin(time * fl.sway + fl.phase) * 0.35 * dt;
+      fl.mesh.rotation.x += dt * 1.1;
+      fl.mesh.rotation.z += dt * 0.9;
+      if (fl.mesh.position.y < -1.8) {
+        fl.mesh.position.y = 4.8 + Math.random() * 1.2;
+        fl.mesh.position.x = (Math.random() - 0.5) * 8.5;
+        fl.mesh.position.z = (Math.random() - 0.5) * 8.5;
       }
     }
 
-    // 2. Elastic scaling for Gong, Cymbal, and 3 Bronze Bells
+    // 3. Elastic scaling for Sun, Tree, and Winter Snowman
     for (const id of Object.keys(SCALES)) {
       const entry = objGroups[id];
-      const target = SCALES[id][sizes[id]];
+      const hidden = id === "snowman" && (!isWinter() || hatReady);
+      const target = hidden ? 0.001 : SCALES[id][sizes[id]];
+
       const force = (target - entry.curScale) * 145;
       entry.vel = (entry.vel + force * dt) * Math.exp(-10.5 * dt);
-      entry.curScale = Math.max(0.05, entry.curScale + entry.vel * dt);
+      entry.curScale = Math.max(0.001, entry.curScale + entry.vel * dt);
       entry.squash *= Math.exp(-9 * dt);
       const sy = entry.curScale * (1 + entry.squash * 0.32);
       const sxz = entry.curScale * (1 - entry.squash * 0.16);
       entry.visual.scale.set(sxz, sy, sxz);
+
+      if (id === "sun") {
+        entry.group.position.y = 3.15 + Math.sin(time * 1.4) * 0.1;
+        entry.visual.rotation.z = time * 0.35;
+      } else if (id === "snowman") {
+        entry.group.visible = entry.curScale > 0.03;
+        snowmanMid.visible = sizes.snowman >= 1;
+        snowmanTop.visible = sizes.snowman >= 2;
+      }
     }
 
-    // 3. Hover ring
-    if (hoveredObj && objGroups[hoveredObj]) {
-      const wp = new T.Vector3();
-      objGroups[hoveredObj].visual.getWorldPosition(wp);
+    // 4. Tree seasonal foliage & Nest / Blue Bird
+    const canopyTarget = isWinter() ? 0.001 : 1;
+    const cs = treeCanopyGroup.scale.x + (canopyTarget - treeCanopyGroup.scale.x) * lerp;
+    treeCanopyGroup.scale.setScalar(cs);
+    treeCanopyGroup.visible = cs > 0.04;
+
+    nestGroup.visible = nestBuilt;
+    birdGroup.visible = nestBuilt && isSpring();
+    if (birdGroup.visible) {
+      birdGroup.position.y = 1.78 + Math.abs(Math.sin(time * 5)) * 0.09;
+      birdGroup.rotation.y = Math.sin(time * 2.2) * 0.5;
+    }
+
+    // 5. Autumn lowers Corner Block -> Pillar #1; Spring lowers Back Turf Door -> Hidden Turtle!
+    const cornerTargetY = isAutumn() ? -0.46 : 0.56;
+    cornerBlock.position.y += (cornerTargetY - cornerBlock.position.y) * lerp;
+
+    const turfTargetY = isSpring() ? -0.82 : -0.18;
+    turfDoor.position.y += (turfTargetY - turfDoor.position.y) * lerp;
+
+    // 6. Melted Snowman Puddle & Clickable Top Hat
+    puddleMesh.visible = hatReady && !isWinter();
+    droppedHat.visible = hatReady && !hatOpened;
+    if (droppedHat.visible) {
+      droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.5)) * 0.08;
+      droppedHat.rotation.y = Math.sin(time * 1.8) * 0.25;
+    }
+
+    // 7. Hover ring
+    if (hoveredObj && objGroups[hoveredObj] && objGroups[hoveredObj].group.visible) {
+      const targetObj = objGroups[hoveredObj];
       hoverRing.visible = true;
-      hoverRing.position.set(wp.x, wp.y - 0.38, wp.z);
-      hoverRing.scale.setScalar(0.75 + objGroups[hoveredObj].curScale * 0.35 + Math.sin(time * 5) * 0.03);
+      hoverRing.position.set(
+        targetObj.group.position.x,
+        hoveredObj === "sun" ? targetObj.group.position.y - 0.95 : targetObj.group.position.y + 0.06,
+        targetObj.group.position.z
+      );
+      hoverRing.scale.setScalar(0.8 + targetObj.curScale * 0.42 + Math.sin(time * 5) * 0.035);
     } else {
       hoverRing.visible = false;
     }
 
-    // 4. Three Bells smoothly elevate/lower island terrain blocks!
-    const lerp = Math.min(1, dt * 5.2);
-    // Back Bell controls Gong Overhead Platform (S = 0.72 strikes Cymbal!, M = 1.15, L = 1.55)
-    const gongTargetY = [0.74, 1.15, 1.56][sizes.bellBack];
-    gongPlatform.position.y += (gongTargetY - gongPlatform.position.y) * lerp;
-
-    // Left Bell controls Front Lawn Block (S = -0.18 low, M = 0.22 aligned with house porch!, L = 1.38 lifted revealing Pillar #2!)
-    const leftTargetY = [-0.18, 0.22, 1.38][sizes.bellLeft];
-    leftLawnBlock.position.y += (leftTargetY - leftLawnBlock.position.y) * lerp;
-
-    // Right Bell controls Stepping Block B (S = -0.25, M = 0.22 aligned!, L = 0.65) AND Back Turtle Wall (S = -0.78 lowered!)
-    const rightStepTargetY = [-0.24, 0.22, 0.66][sizes.bellRight];
-    rightStepBlock.position.y += (rightStepTargetY - rightStepBlock.position.y) * lerp;
-
-    const wallTargetY = sizes.bellRight === 0 ? -0.76 : 0.38;
-    backWallBlock.position.y += (wallTargetY - backWallBlock.position.y) * lerp;
-
-    // 5. Dragon Fire Breath & Sakura Tree Burn Animation!
-    if (dragonFired) {
-      dragonEyes.forEach((e) => e.material.color.setHex(0xffcb47));
-      if (treeBurnProgress < 1) {
-        treeBurnProgress = Math.min(1, treeBurnProgress + dt * 0.85);
-        fireTimer += dt;
-        if (fireTimer > 0.055) {
-          fireTimer = 0;
-          spawnFireParticle();
-        }
-        const s = Math.max(0.001, 1 - treeBurnProgress);
-        sakuraTree.scale.set(s, s * (1 + treeBurnProgress * 0.2), s);
-        sakuraTree.visible = s > 0.02;
-      }
-    }
-
-    // 6. Japanese House Shoji Sliding Doors open when stone pathway connects (bellLeft=M & bellRight=M)!
-    const aligned = isPathAligned();
-    const targetDoorOffset = aligned ? 0.62 : 0;
-    doorLeft.position.x += (-0.44 - targetDoorOffset - doorLeft.position.x) * lerp;
-    doorRight.position.x += (0.44 + targetDoorOffset - doorRight.position.x) * lerp;
-    pathGlowStrips.forEach((st) => {
-      st.material.emissiveIntensity += ((aligned ? 0.52 : 0) - st.material.emissiveIntensity) * lerp;
-    });
-
-    // 7. Vanishing Hidden Turtle pop-out animation (authentic Sizeable!)
+    // 8. Vanishing Hidden Turtle pop-out animation (authentic Sizeable!)
     if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
       turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
       const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
@@ -801,11 +792,11 @@ window.SizeablePuzzle = (function () {
       if (turtleVanishT >= 1) turtleGroup.visible = false;
     }
 
-    // 8. Pillars Reveal & Flight
+    // 9. Pillars Reveal & Flight
     const revealMap = {
-      p1: dragonFired && treeBurnProgress > 0.72,
-      p2: isFrontLawnLifted() && leftLawnBlock.position.y > 0.85,
-      p3: aligned,
+      p1: isAutumn() && cornerBlock.position.y < -0.1,
+      p2: hatOpened,
+      p3: nestBuilt && isWinter() && sizes.tree === 2,
     };
     for (const [id, p] of Object.entries(pillarObjs)) {
       if (pillarsFound[id]) {
@@ -832,17 +823,17 @@ window.SizeablePuzzle = (function () {
       }
     }
 
-    // 9. Altar Beacon
+    // 10. Altar Beacon
     const pc = pillarCount();
     altarBeacon.rotation.y += dt * (0.6 + pc * 0.8);
-    altarBeacon.position.y = 0.85 + Math.sin(time * 2.5) * 0.07;
+    altarBeacon.position.y = 0.86 + Math.sin(time * 2.5) * 0.07;
     altarBeacon.material.emissiveIntensity = pc === 3 ? 0.95 : 0.18 + pc * 0.22;
     altarLight.intensity = pc === 3 ? 2.4 : pc * 0.55;
     socketPads.forEach((pad, idx) => {
       pad.material.emissiveIntensity = pillarsFound[`p${idx + 1}`] ? 0.65 : 0.06;
     });
 
-    // 10. Burst & Fire Particles
+    // 11. Burst Particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const pt = particles[i];
       pt.life += dt;
@@ -877,19 +868,25 @@ window.SizeablePuzzle = (function () {
     const hl = document.getElementById("sizeableHintLine");
     let msg = "";
     if (!pillarsFound.p1) {
-      targetAzimuth = 0.95;
-      msg = "提示：把铜锣和铙钹都放大到 L，再把后方红色架子的铜钟缩小到 S，让锣钹相撞唤醒石龙！";
+      targetAzimuth = 0.68;
+      msg = "提示：把天上的「太阳」滚轮放大到 L 切换到秋天，看看前右角的石块！";
+    } else if (!snowmanBuilt) {
+      targetAzimuth = 0.62;
+      msg = "提示：把「太阳」缩小到 S 切到冬天，把雪地上的雪球放大到 L 堆成大雪人！";
     } else if (!pillarsFound.p2) {
-      targetAzimuth = -0.62;
-      msg = "提示：把左侧绿色钟架上的铜钟放大到 L，升起屋前草坪石台看看底部。";
+      targetAzimuth = 0.62;
+      msg = "提示：切回秋天（太阳放大到 L）让雪人融化，点击留下的黑色礼帽！";
+    } else if (!nestBuilt) {
+      targetAzimuth = 0.85;
+      msg = "提示：把角落的大树放大到 L，再把太阳调到春天（M）招来小鸟筑巢！";
     } else if (!pillarsFound.p3) {
-      targetAzimuth = 0.45;
-      msg = "提示：把左侧和右侧两口铜钟都调到中等大小 M，把门前的石阶接平即可打开和风屋社移门！";
+      targetAzimuth = 0.85;
+      msg = "提示：鸟巢搭好啦！再把太阳缩到冬天（S）让树叶落光，就能拿到鸟巢里的光柱！";
     } else if (!turtleFound) {
-      targetAzimuth = Math.PI - 0.35;
-      msg = "彩蛋提示：把右侧蓝色钟架上的铜钟缩小到 S，旋转到岛屿背面看看锣架后方的暗墙 🐢";
+      targetAzimuth = Math.PI - 0.15;
+      msg = "彩蛋提示：把太阳调到春天（M），旋转视角到岛屿背面草皮暗格看看 🐢";
     } else {
-      msg = "✦ Sakura 樱花岛三根光柱与墙后小乌龟已全部收集！";
+      msg = "✦ Seasons 四季岛三根光柱和隐藏小乌龟已全部找到！";
     }
     if (hl) {
       hl.textContent = msg;
@@ -899,14 +896,11 @@ window.SizeablePuzzle = (function () {
   }
 
   function reset(alsoResetTurtle = false) {
-    sizes = { gong: 0, cymbal: 0, bellBack: 2, bellLeft: 0, bellRight: 2 };
-    dragonFired = false;
-    treeBurnProgress = 0;
-    if (sakuraTree) {
-      sakuraTree.visible = true;
-      sakuraTree.scale.setScalar(1);
-    }
-    dragonEyes.forEach((e) => e.material.color.setHex(0x263832));
+    sizes = { sun: 1, tree: 0, snowman: 0 };
+    snowmanBuilt = false;
+    hatReady = false;
+    hatOpened = false;
+    nestBuilt = false;
     pillarsFound = { p1: false, p2: false, p3: false };
     solved = false;
     if (alsoResetTurtle && turtleGroup) {
@@ -924,14 +918,16 @@ window.SizeablePuzzle = (function () {
     }
     const hl = document.getElementById("sizeableHintLine");
     if (hl) hl.hidden = true;
+    syncSeasonBackdrop();
     syncCounters();
   }
 
   function forceSolveVisual() {
-    sizes = { gong: 2, cymbal: 2, bellBack: 0, bellLeft: 1, bellRight: 1 };
-    dragonFired = true;
-    treeBurnProgress = 1;
-    if (sakuraTree) sakuraTree.visible = false;
+    sizes = { sun: 2, tree: 2, snowman: 2 };
+    snowmanBuilt = true;
+    hatReady = true;
+    hatOpened = true;
+    nestBuilt = true;
     pillarsFound = { p1: true, p2: true, p3: true };
     solved = true;
     for (const p of Object.values(pillarObjs)) {
@@ -940,6 +936,7 @@ window.SizeablePuzzle = (function () {
       p.group.position.copy(p.socketPos);
       p.group.visible = true;
     }
+    syncSeasonBackdrop();
     syncCounters();
   }
 
@@ -970,7 +967,10 @@ window.SizeablePuzzle = (function () {
       window.addEventListener("resize", resizeRenderer);
 
       if (solved) forceSolveVisual();
-      else syncCounters();
+      else {
+        syncSeasonBackdrop();
+        syncCounters();
+      }
 
       canvas.addEventListener("pointermove", (e) => {
         if (isDragging) {
@@ -985,7 +985,7 @@ window.SizeablePuzzle = (function () {
         }
         const hit = raycastAt(e);
         hoveredObj = hit && hit.type === "object" ? hit.id : null;
-        hoveredPick = hit && (hit.type === "pillar" || hit.type === "turtle") ? hit.type : null;
+        hoveredPick = hit && (hit.type === "pillar" || hit.type === "turtle" || hit.type === "hat") ? hit.type : null;
         canvas.classList.toggle("hover-scalable", Boolean(hoveredObj));
         canvas.classList.toggle("hover-pickable", Boolean(hoveredPick));
         updateHoverPill();
@@ -1013,6 +1013,7 @@ window.SizeablePuzzle = (function () {
           const hit = raycastAt(e);
           if (!hit) return;
           if (hit.type === "pillar") collectPillar(hit.id);
+          else if (hit.type === "hat") clickDroppedHat();
           else if (hit.type === "turtle") collectTurtle();
           else if (hit.type === "object" && e.pointerType === "touch") {
             const cur = sizes[hit.id];
@@ -1047,12 +1048,13 @@ window.SizeablePuzzle = (function () {
     forceSolveVisual,
     reset,
     _scaleObj: scaleObject,
+    _clickHat: clickDroppedHat,
     _collectPillar: collectPillar,
     _collectTurtle: collectTurtle,
-    _orbitToBackWall() {
-      targetAzimuth = Math.PI - 0.35;
+    _orbitToTurfBack() {
+      targetAzimuth = Math.PI - 0.15;
       azimuth = targetAzimuth;
-      targetPolar = 0.98;
+      targetPolar = 1.04;
       polar = targetPolar;
     },
   };
