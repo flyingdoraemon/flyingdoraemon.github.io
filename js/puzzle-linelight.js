@@ -5,11 +5,14 @@
  *    - 1.5px 极细微光轨道 + 45° 切角折弯 + 原版蓝色哑铃开关（◓─◒）+ 平行滑动蓝桥 + 翡翠绿双线夹槽（═）+ 坍缩绿门
  *    - 通关后**绝不暂停画面**，玩家可继续自由滑动探索！
  * 2. 隐藏向左关卡（x: -760..0）：
- *    - 触发条件：长按 D 键超过 0.8 秒（或在最左端长按 A/← 超过 0.8 秒）→ 起点左侧生长出原版紫罗兰隐藏通道！
- *    - 向左滑入后镜头平滑左移，进入高阶《Linelight》World 2 机制关卡：
- *      · 橙色同步敌人（Orange Sync Enemy）：**只在你移动时才同步移动**，考验节奏与双开关配合！
- *      · 红色巡逻敌人（Red Patrol）：巡逻左上矩形回路，守护金色钥匙！
- *      · 双色联动开关（品红 ◓─◒ + 天蓝 ◓─◒）+ 金色钥匙与钥匙孔门 + 翡翠绿夹槽困敌开门 → 摘取隐藏翡翠星（◆）！
+ *    - 触发条件：
+ *      · 在起点最左端长按 A / ← 超过 0.8 秒，或
+ *      · 在主轨上（蓝色开关未开启且不在开关支路上）持续长按 D 超过 0.8 秒
+ *      → 绝不会在拨动蓝色开关时误触！触发后起点左侧生长出紫罗兰隐藏通道！
+ *    - 左侧高阶关卡逻辑（严格无死锁、无误锁）：
+ *      · 品红开关（◓─◒）：仅控制【品红主桥】与下方【品红闸门】——放橙色同步敌进入中段后再关门过桥。
+ *      · 天蓝开关（◓─◒）：仅控制【天蓝主桥】与下方【天蓝闸门】——微调脚步等橙光进入左下绿色感应夹槽后回踩关门困敌！
+ *      · 左上宽敞金色钥匙回路（独立接在蓝桥左侧节点，不受开关锁门影响！）：躲避红色巡逻敌取得金色钥匙 → 开钥匙孔门 → 过绿门摘取翡翠星（◆）！
  */
 window.LinelightPuzzle = (function () {
   const W = 760;
@@ -17,7 +20,7 @@ window.LinelightPuzzle = (function () {
   const BASE_RIBBON = 24;
   const MAX_STRETCH = 9;
   const PLAYER_MAX_SPEED = 240;
-  const CORNER_ASSIST_PX = 44;
+  const CORNER_ASSIST_PX = 40;
 
   const NODES = {
     // ---- Main Room (0 .. 760) ----
@@ -35,29 +38,34 @@ window.LinelightPuzzle = (function () {
     padR:     { x: 464, y: 248 },
 
     // ---- Secret Left Room (-760 .. 0) ----
-    sEntry:     { x: -60,  y: 148 },
-    sJ1:        { x: -175, y: 148 },
-    sMagC:      { x: -175, y: 64  },
-    sMagSw:     { x: -245, y: 64  },
-    sMagTip:    { x: -295, y: 64  },
-    sJ2:        { x: -325, y: 148 },
-    sBlueC:     { x: -325, y: 64  },
-    sBlueSw:    { x: -405, y: 64  },
-    sKeyBr:     { x: -455, y: 64  },
-    sKL1:       { x: -495, y: 64  },
-    sKL2:       { x: -605, y: 64  },
-    sKeyNode:   { x: -605, y: 88  },
-    sKL3:       { x: -605, y: 112 },
-    sKL4:       { x: -495, y: 112 },
-    sJ3:        { x: -475, y: 148 },
-    sKeyGate:   { x: -565, y: 148 },
-    sGreenGate: { x: -632, y: 148 },
-    sGoal:      { x: -700, y: 148 },
+    sEntry:     { x: -52,  y: 148 },
+    sJ1:        { x: -152, y: 148 },
+    sMagC:      { x: -152, y: 64  },
+    sMagSw:     { x: -214, y: 64  },
+    sMagTip:    { x: -294, y: 64  },
+
+    sJ2:        { x: -312, y: 148 },
+    sBlueC:     { x: -312, y: 64  },
+    sBlueSw:    { x: -376, y: 64  },
+    sBlueTip:   { x: -456, y: 64  },
+
+    // Clean dedicated spacious Key Loop branching directly UP from sJ3 (NEVER locked out by Blue Switch!)
+    sJ3:        { x: -492, y: 148 },
+    sKL4:       { x: -492, y: 108 },
+    sKL1:       { x: -492, y: 44  },
+    sKL2:       { x: -620, y: 44  },
+    sKeyNode:   { x: -620, y: 76  },
+    sKL3:       { x: -620, y: 108 },
+
+    sKeyGate:   { x: -568, y: 148 },
+    sGreenGate: { x: -638, y: 148 },
+    sGoal:      { x: -706, y: 148 },
+
     // Lower isolated Orange Sync Enemy track (y = 252)
-    sLowL:      { x: -556, y: 252 },
-    sLowBlueG:  { x: -468, y: 252 },
-    sLowMagG:   { x: -300, y: 252 },
-    sLowR:      { x: -175, y: 252 },
+    sLowL:      { x: -568, y: 252 },
+    sLowBlueG:  { x: -474, y: 252 },
+    sLowMagG:   { x: -312, y: 252 },
+    sLowR:      { x: -152, y: 252 },
   };
 
   const EDGES = [
@@ -74,7 +82,7 @@ window.LinelightPuzzle = (function () {
     { id: "eLowM",       a: "lowGate",  b: "jLow",     kind: "greenPad" },
     { id: "eLowR",       a: "jLow",     b: "padR",     kind: "greenPad" },
 
-    // Secret Leftward Purple Connector!
+    // Secret Leftward Purple Connector
     { id: "eSecretPortal", a: "sEntry", b: "start", kind: "secretPortal" },
 
     // Secret Left Room (-760 .. 0)
@@ -82,19 +90,23 @@ window.LinelightPuzzle = (function () {
     { id: "seMagUp",    a: "sJ1",        b: "sMagC" },
     { id: "seMag1",     a: "sMagSw",     b: "sMagC" },
     { id: "seMag2",     a: "sMagTip",    b: "sMagSw" },
-    { id: "seMagBr",    a: "sJ2",        b: "sJ1",      kind: "sMagBridge" },
+    { id: "seMagBr",    a: "sJ2",        b: "sJ1",        kind: "sMagBridge" },
+
     { id: "seBlueUp",   a: "sJ2",        b: "sBlueC" },
     { id: "seBlue1",    a: "sBlueSw",    b: "sBlueC" },
-    { id: "seBlue2",    a: "sKeyBr",     b: "sBlueSw" },
-    { id: "seKeyBr",    a: "sKL1",       b: "sKeyBr",   kind: "sKeyBridge" },
+    { id: "seBlue2",    a: "sBlueTip",   b: "sBlueSw" },
+    { id: "seBlueBr",   a: "sJ3",        b: "sJ2",        kind: "sBlueBridge" },
+
+    // Dedicated Golden Key Loop from sJ3 (-492, 148)
+    { id: "seKeyNeck",  a: "sKL4",       b: "sJ3" },
+    { id: "seLoopR",    a: "sKL1",       b: "sKL4" },
     { id: "seLoopTop",  a: "sKL2",       b: "sKL1" },
     { id: "seLoopL1",   a: "sKL2",       b: "sKeyNode" },
     { id: "seLoopL2",   a: "sKeyNode",   b: "sKL3" },
     { id: "seLoopBot",  a: "sKL3",       b: "sKL4" },
-    { id: "seLoopR",    a: "sKL1",       b: "sKL4" },
-    { id: "seBlueBr",   a: "sJ3",        b: "sJ2",      kind: "sBlueBridge" },
+
     { id: "seToKeyG",   a: "sKeyGate",   b: "sJ3" },
-    { id: "seKeyG",     a: "sGreenGate", b: "sKeyGate", kind: "sKeyGate" },
+    { id: "seKeyG",     a: "sGreenGate", b: "sKeyGate",   kind: "sKeyGate" },
     { id: "seGoal",     a: "sGoal",      b: "sGreenGate", kind: "sGreenGate" },
   ];
 
@@ -212,7 +224,7 @@ window.LinelightPuzzle = (function () {
 
   // ---- Hidden Leftward Secret Trigger & State ----
   let secretUnlocked = false;
-  let secretGrowT = 0; // 0..1 purple track reveal animation
+  let secretGrowT = 0;
   let secretSolved = false;
   let secretSolveAnim = 0;
   let dHoldTime = 0;
@@ -236,14 +248,16 @@ window.LinelightPuzzle = (function () {
   let sGreenSpring = { pos: 0, vel: 0 };
 
   // Orange Sync Enemy on lower secret track (y = 252): moves ONLY when player moves!
-  let sOrangeX = -230;
+  let sOrangeX = -232;
   let sOrangeDir = -1;
   const ORANGE_HALF = 13;
 
-  // Red Patrol circling upper-left Key Loop (perimeter 316px: top 110, right 48, bot 110, left 48)
+  // Red Patrol circling spacious 128×64 Key Loop (perimeter = 384px, comfortable 66px/s!)
   let sLoopDist = 0;
-  const LOOP_PERIM = 110 + 48 + 110 + 48;
-  const LOOP_SPEED = 84;
+  const LOOP_W = 128;
+  const LOOP_H = 64;
+  const LOOP_PERIM = (LOOP_W + LOOP_H) * 2;
+  const LOOP_SPEED = 66;
 
   // ---- Player Dash ----
   let pEdge = "eEntry";
@@ -299,7 +313,6 @@ window.LinelightPuzzle = (function () {
     if (edge.kind === "secretPortal") return secretUnlocked;
     if (edge.kind === "sMagBridge") return sMagState === 0;
     if (edge.kind === "sBlueBridge") return sBlueState === 0;
-    if (edge.kind === "sKeyBridge") return sBlueState === 1;
     if (edge.kind === "sKeyGate") return sKeyUnlocked || sHasKey;
     if (edge.kind === "sGreenGate") return sGreenOpen;
     return true;
@@ -397,6 +410,8 @@ window.LinelightPuzzle = (function () {
 
     const distToA = pT * e.len;
     const distToB = (1 - pT) * e.len;
+    // Clamp corner assist proportionally so short edges never fight player direction!
+    const assistPx = Math.min(CORNER_ASSIST_PX, e.len * 0.42);
 
     const hasPerpTurnAt = (nodeId, tx, ty) =>
       edgesAtNode(nodeId).some((cand) => {
@@ -412,8 +427,8 @@ window.LinelightPuzzle = (function () {
     const wantsPerp = Math.abs(perpX) + Math.abs(perpY) > 0;
 
     if (wantsPerp && (Math.abs(dot) < 0.2 || preferTurnAxis)) {
-      if (distToA <= CORNER_ASSIST_PX && hasPerpTurnAt(e.a, perpX, perpY)) moveSign = -1;
-      else if (distToB <= CORNER_ASSIST_PX && hasPerpTurnAt(e.b, perpX, perpY)) moveSign = 1;
+      if (distToA <= assistPx && hasPerpTurnAt(e.a, perpX, perpY)) moveSign = -1;
+      else if (distToB <= assistPx && hasPerpTurnAt(e.b, perpX, perpY)) moveSign = 1;
     }
 
     if (moveSign === 0) {
@@ -598,11 +613,11 @@ window.LinelightPuzzle = (function () {
 
   function getLoopPos(dist) {
     const d = ((dist % LOOP_PERIM) + LOOP_PERIM) % LOOP_PERIM;
-    // Clockwise around (-605,64) -> (-495,64) -> (-495,112) -> (-605,112)
-    if (d < 110) return { x: -605 + d, y: 64 };
-    if (d < 158) return { x: -495, y: 64 + (d - 110) };
-    if (d < 268) return { x: -495 - (d - 158), y: 112 };
-    return { x: -605, y: 112 - (d - 268) };
+    // Clockwise around spacious 128×64 rectangle: (-620,44) -> (-492,44) -> (-492,108) -> (-620,108)
+    if (d < LOOP_W) return { x: -620 + d, y: 44 };
+    if (d < LOOP_W + LOOP_H) return { x: -492, y: 44 + (d - LOOP_W) };
+    if (d < LOOP_W * 2 + LOOP_H) return { x: -492 - (d - LOOP_W - LOOP_H), y: 108 };
+    return { x: -620, y: 108 - (d - LOOP_W * 2 - LOOP_H) };
   }
 
   function triggerDissolve(secretRespawn = false) {
@@ -615,8 +630,11 @@ window.LinelightPuzzle = (function () {
     pointerWaypoints = [];
     wakePts = [];
     if (secretRespawn) {
-      if (!sKeyUnlocked) sHasKey = false; // Authentic Linelight: key resets if hit before unlocking!
-      initTrailAt("seEntry", 0.85);
+      // Respawn cleanly right at sJ3 (just below the Key Loop!) keeping trapped Orange intact & bridges open!
+      if (!sKeyUnlocked) sHasKey = false;
+      sMagState = 0;
+      sBlueState = 0;
+      initTrailAt("seToKeyG", 0.92);
     } else {
       initTrailAt("eEntry", 0.42);
     }
@@ -639,7 +657,6 @@ window.LinelightPuzzle = (function () {
       if (s.life <= 0) sparks.splice(i, 1);
     }
 
-    // Smooth camera pan between Main Room (0) and Secret Left Room (-760)!
     targetCamX = inSecretRoom() ? -W : 0;
     camX += (targetCamX - camX) * Math.min(1, dt * 6.5);
 
@@ -658,7 +675,7 @@ window.LinelightPuzzle = (function () {
     if (secretSolved && secretSolveAnim < 1) secretSolveAnim = Math.min(1, secretSolveAnim + dt * 1.2);
     if (secretUnlocked && secretGrowT < 1) secretGrowT = Math.min(1, secretGrowT + dt * 2.2);
 
-    // ---- Main Room Red Patrol (NEVER PAUSES AFTER SOLVING!!) ----
+    // ---- Main Room Red Patrol (NEVER PAUSES AFTER SOLVING) ----
     const minLeft = NODES.redL.x + RED_HALF + 3;
     const maxRight = NODES.padR.x - RED_HALF - 3;
     const gateLeftLimit = NODES.lowGate.x - RED_HALF - 5;
@@ -678,12 +695,13 @@ window.LinelightPuzzle = (function () {
       if (redX >= maxRight) { redX = maxRight; redDir = -1; }
     }
 
-    // ---- Secret Room Red Patrol on Upper-Left Key Loop ----
+    // ---- Secret Room Red Patrol on Spacious 128×64 Key Loop ----
     sLoopDist = (sLoopDist + LOOP_SPEED * dt) % LOOP_PERIM;
 
-    // ---- Hidden Leftward Secret Trigger: Hold D >= 0.8s (or push A/Left at start >= 0.8s)! ----
+    // ---- Hidden Leftward Secret Trigger (NEVER triggers when Blue Switch is ON or on switch spur!) ----
     if (!secretUnlocked) {
-      if (keys.rawD) {
+      const onBlueSwitchSpur = pEdge === "eUp" || pEdge === "eSw1" || pEdge === "eSw2";
+      if (keys.rawD && blueState === 0 && !onBlueSwitchSpur) {
         dHoldTime += dt;
         if (dHoldTime >= 0.8) unlockSecretBranch();
       } else {
@@ -691,7 +709,7 @@ window.LinelightPuzzle = (function () {
       }
 
       const hpNow = headPos();
-      if (keys.left && hpNow.x <= NODES.start.x + 2) {
+      if (keys.left && hpNow.x <= NODES.start.x + 2 && pSpeed < 2) {
         leftWallHoldTime += dt;
         if (leftWallHoldTime >= 0.8) unlockSecretBranch();
       } else {
@@ -699,7 +717,7 @@ window.LinelightPuzzle = (function () {
       }
     }
 
-    // ---- Player Movement (ALWAYS LIVE EVEN AFTER SOLVING — NEVER PAUSES!!) ----
+    // ---- Player Movement (ALWAYS LIVE EVEN AFTER SOLVING) ----
     let playerMovedDist = 0;
     if (respawnPause <= 0) {
       const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -741,10 +759,10 @@ window.LinelightPuzzle = (function () {
         if (onSolveCb) onSolveCb();
       }
 
-      // ---- Secret Room Triggers (Orange Sync Enemy + Switches + Key + Red Patrol + Secret Star!) ----
+      // ---- Secret Room Triggers ----
       if (inSecretRoom() && playerMovedDist > 0.05) {
-        // Authentic World-2 Orange Enemy: moves ONLY when Dash moves!
-        sOrangeX += sOrangeDir * playerMovedDist * 0.92;
+        // World-2 Orange Sync Enemy: moves ONLY when Dash moves (1.0× speed)!
+        sOrangeX += sOrangeDir * playerMovedDist * 1.0;
         const oMinL = NODES.sLowL.x + ORANGE_HALF + 3;
         const oMaxR = NODES.sLowR.x - ORANGE_HALF - 3;
         const bgL = NODES.sLowBlueG.x - ORANGE_HALF - 5;
@@ -752,7 +770,6 @@ window.LinelightPuzzle = (function () {
         const mgL = NODES.sLowMagG.x - ORANGE_HALF - 5;
         const mgR = NODES.sLowMagG.x + ORANGE_HALF + 5;
 
-        // Bounce against outer walls & any closed gate
         if (sOrangeX <= oMinL) { sOrangeX = oMinL; sOrangeDir = 1; }
         if (sOrangeX >= oMaxR) { sOrangeX = oMaxR; sOrangeDir = -1; }
         if (sMagState === 0) {
@@ -765,7 +782,6 @@ window.LinelightPuzzle = (function () {
         }
       }
 
-      // Secret Magenta Switch
       const dSMag = Math.hypot(hp.x - NODES.sMagSw.x, hp.y - NODES.sMagSw.y);
       if (dSMag < 12 && sMagArmed) {
         sMagArmed = false;
@@ -774,7 +790,6 @@ window.LinelightPuzzle = (function () {
         sMagArmed = true;
       }
 
-      // Secret Blue Switch
       const dSBlue = Math.hypot(hp.x - NODES.sBlueSw.x, hp.y - NODES.sBlueSw.y);
       if (dSBlue < 12 && sBlueArmed) {
         sBlueArmed = false;
@@ -784,7 +799,7 @@ window.LinelightPuzzle = (function () {
       }
 
       // Golden Key pickup & Keyhole Gate unlock
-      if (!sHasKey && !sKeyUnlocked && Math.hypot(hp.x - NODES.sKeyNode.x, hp.y - NODES.sKeyNode.y) < 14) {
+      if (!sHasKey && !sKeyUnlocked && Math.hypot(hp.x - NODES.sKeyNode.x, hp.y - NODES.sKeyNode.y) < 16) {
         sHasKey = true;
         spawnSparks(NODES.sKeyNode.x, NODES.sKeyNode.y, getTheme().goldCore, 18);
         window.ChimeAudio.keyPickup();
@@ -796,17 +811,16 @@ window.LinelightPuzzle = (function () {
         window.ChimeAudio.gem();
       }
 
-      // Secret Emerald Pressure Bracket [-552 .. -480]
-      sGreenOpen = sOrangeX + ORANGE_HALF > -552 && sOrangeX - ORANGE_HALF < -480;
+      // Secret Emerald Pressure Bracket [-562 .. -486]
+      sGreenOpen = sOrangeX + ORANGE_HALF > -562 && sOrangeX - ORANGE_HALF < -486;
 
-      // Secret Upper-Left Red Patrol collision
+      // Secret Key Loop Red Patrol collision (fair 11px hit radius, never clips Dash on the entry neck below y=114!)
       if (inSecretRoom()) {
         const rp = getLoopPos(sLoopDist);
-        const hitLoopRed = pTrail.some((pt) => Math.hypot(pt.x - rp.x, pt.y - rp.y) < 13);
+        const hitLoopRed = pTrail.some((pt) => pt.y <= 114 && Math.hypot(pt.x - rp.x, pt.y - rp.y) < 11);
         if (hitLoopRed) triggerDissolve(true);
       }
 
-      // Secret Emerald Star Victory! (Also NEVER pauses!)
       if (!secretSolved && Math.hypot(hp.x - NODES.sGoal.x, hp.y - NODES.sGoal.y) < 14) {
         secretSolved = true;
         spawnSparks(NODES.sGoal.x, NODES.sGoal.y, getTheme().greenCore, 28);
@@ -1041,7 +1055,6 @@ window.LinelightPuzzle = (function () {
     const pulse = 0.5 + 0.5 * Math.sin(ts * 0.0036);
     const secBlend = Math.min(1, Math.max(0, -camX / W));
 
-    // 1. Background shifts smoothly into subtle twilight violet in the Secret Left Room!
     const bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, secBlend > 0.5 ? th.secBg0 : th.bg0);
     bg.addColorStop(0.5, secBlend > 0.5 ? th.secBg1 : th.bg1);
@@ -1063,7 +1076,6 @@ window.LinelightPuzzle = (function () {
       ctx.fill();
     }
 
-    // ---- WORLD SPACE (translated by -camX!) ----
     ctx.save();
     ctx.translate(-camX, 0);
 
@@ -1100,7 +1112,6 @@ window.LinelightPuzzle = (function () {
       ctx.fill();
     }
 
-    // Hidden Leftward Purple Secret Track Connector!
     if (secretUnlocked) {
       const targetX = NODES.start.x - (NODES.start.x - NODES.sEntry.x) * secretGrowT;
       ctx.save();
@@ -1115,7 +1126,6 @@ window.LinelightPuzzle = (function () {
       ctx.stroke();
       ctx.restore();
 
-      // Gentle directional whispers on portal edges
       ctx.save();
       ctx.fillStyle = th.purple;
       ctx.globalAlpha = 0.55 + pulse * 0.4;
@@ -1124,8 +1134,7 @@ window.LinelightPuzzle = (function () {
       if (camX > -W * 0.5) ctx.fillText("‹", 22, 141);
       if (camX < -W * 0.5) ctx.fillText("›", -22, 141);
       ctx.restore();
-    } else if (dHoldTime > 0.15 || leftWallHoldTime > 0.15) {
-      // Subtle mysterious violet resonance ring at start dot while holding D / Left!
+    } else if (dHoldTime > 0.18 || leftWallHoldTime > 0.18) {
       const prog = Math.min(1, Math.max(dHoldTime, leftWallHoldTime) / 0.8);
       ctx.save();
       ctx.strokeStyle = th.purple;
@@ -1137,7 +1146,6 @@ window.LinelightPuzzle = (function () {
       ctx.restore();
     }
 
-    // Main Room Blue Bridge + Gate + Switch + Green Bracket & Gate
     const bridgeY = 148 + blueSpring.pos * 30;
     drawSeg(NODES.jL.x + 4, 148, NODES.jR.x - 4, 148, th.ghost, 1.25, [4, 6]);
     drawSeg(NODES.jL.x + 4, 178, NODES.jR.x - 4, 178, th.ghost, 1.25, [4, 6]);
@@ -1181,11 +1189,11 @@ window.LinelightPuzzle = (function () {
     // ======== SECRET LEFT ROOM (-760 .. 0) ========
     if (secretUnlocked) {
       const sTrack = secretSolved ? th.trackLit : th.track;
-      // Upper spine segments
+      // Spine segments
       drawSeg(NODES.sEntry.x, 148, NODES.sJ1.x, 148, sTrack, 1.5);
       drawSeg(NODES.sJ3.x, 148, NODES.sGoal.x, 148, sTrack, 1.5);
 
-      // Magenta Switch upper branch (chamfered!)
+      // Dedicated Magenta Switch spur
       ctx.save();
       ctx.strokeStyle = sTrack;
       ctx.lineWidth = 1.5;
@@ -1197,7 +1205,7 @@ window.LinelightPuzzle = (function () {
       ctx.stroke();
       ctx.restore();
 
-      // Blue Switch upper branch (chamfered!)
+      // Dedicated Blue Switch spur (purely controls Blue Bridge + Lower Blue Gate!)
       ctx.save();
       ctx.strokeStyle = sTrack;
       ctx.lineWidth = 1.5;
@@ -1205,25 +1213,37 @@ window.LinelightPuzzle = (function () {
       ctx.moveTo(NODES.sJ2.x, 148);
       ctx.lineTo(NODES.sBlueC.x, NODES.sBlueC.y + 8);
       ctx.lineTo(NODES.sBlueC.x - 8, NODES.sBlueC.y);
-      ctx.lineTo(NODES.sKeyBr.x, 64);
+      ctx.lineTo(NODES.sBlueTip.x, 64);
       ctx.stroke();
       ctx.restore();
 
-      // Upper-Left Red Patrol Key Loop
-      drawSeg(NODES.sKL1.x, 64, NODES.sKL2.x, 64, sTrack, 1.5);
-      drawSeg(NODES.sKL2.x, 64, NODES.sKL3.x, 112, sTrack, 1.5);
-      drawSeg(NODES.sKL3.x, 112, NODES.sKL4.x, 112, sTrack, 1.5);
-      drawSeg(NODES.sKL4.x, 112, NODES.sKL1.x, 64, sTrack, 1.5);
+      // Dedicated Spacious Golden Key Loop branching UP from sJ3 (-492, 148)
+      drawSeg(NODES.sJ3.x, 148, NODES.sKL4.x, 108, sTrack, 1.5);
+      drawSeg(NODES.sKL4.x, 108, NODES.sKL1.x, 44, sTrack, 1.5);
+      drawSeg(NODES.sKL1.x, 44, NODES.sKL2.x, 44, sTrack, 1.5);
+      drawSeg(NODES.sKL2.x, 44, NODES.sKL3.x, 108, sTrack, 1.5);
+      drawSeg(NODES.sKL3.x, 108, NODES.sKL4.x, 108, sTrack, 1.5);
 
       // Isolated Lower Orange Sync Track
       drawSeg(NODES.sLowL.x, 252, NODES.sLowR.x, 252, sTrack, 1.5);
 
-      // Subtle room label
+      ctx.fillStyle = sTrack;
+      for (const [dx, dy] of [
+        [NODES.sMagTip.x, 64],
+        [NODES.sBlueTip.x, 64],
+        [NODES.sLowL.x, 252],
+        [NODES.sLowR.x, 252],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       ctx.save();
       ctx.fillStyle = th.purple;
       ctx.globalAlpha = 0.55;
       ctx.font = '600 10px "JetBrains Mono", monospace';
-      ctx.fillText("SECRET · SYNC & KEY", -734, 28);
+      ctx.fillText("SECRET · SYNC & KEY", -734, 24);
       ctx.restore();
 
       // Magenta Sliding Bridge (sJ2..sJ1) & Lower Magenta Gate (sLowMagG)
@@ -1256,7 +1276,7 @@ window.LinelightPuzzle = (function () {
       ctx.stroke();
       ctx.restore();
 
-      // Blue Sliding Bridge (sJ3..sJ2), Blue Key Bridge (sKL1..sKeyBr), & Lower Blue Gate (sLowBlueG)
+      // Blue Sliding Bridge (sJ3..sJ2) & Lower Blue Gate (sLowBlueG)
       const sBlueBY = 148 + sBlueSpring.pos * 28;
       drawSeg(NODES.sJ3.x + 4, 148, NODES.sJ2.x - 4, 148, th.ghost, 1.25, [4, 6]);
       drawSeg(NODES.sJ3.x + 4, 176, NODES.sJ2.x - 4, 176, th.ghost, 1.25, [4, 6]);
@@ -1269,22 +1289,6 @@ window.LinelightPuzzle = (function () {
       ctx.beginPath();
       ctx.moveTo(NODES.sJ3.x + 2, sBlueBY);
       ctx.lineTo(NODES.sJ2.x - 2, sBlueBY);
-      ctx.stroke();
-      ctx.restore();
-
-      // Upper Key Bridge (slides INTO y=64 when sBlueState === 1!)
-      const sKeyBY = 64 - (1 - sBlueSpring.pos) * 22;
-      drawSeg(NODES.sKL1.x + 3, 64, NODES.sKeyBr.x - 3, 64, th.ghost, 1.2, [3, 5]);
-      ctx.save();
-      ctx.globalAlpha = 0.35 + sBlueSpring.pos * 0.65;
-      ctx.shadowColor = th.blueGlow;
-      ctx.shadowBlur = 10;
-      ctx.strokeStyle = th.blueCore;
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(NODES.sKL1.x + 2, sKeyBY);
-      ctx.lineTo(NODES.sKeyBr.x - 2, sKeyBY);
       ctx.stroke();
       ctx.restore();
 
@@ -1302,16 +1306,14 @@ window.LinelightPuzzle = (function () {
       ctx.stroke();
       ctx.restore();
 
-      // Secret Dumbbell Switches
+      // Switches, Pressure Bracket, Gates
       drawLinelightSwitch(NODES.sMagSw.x, NODES.sMagSw.y, th.magCore, th.magGlow, sMagPop);
       drawLinelightSwitch(NODES.sBlueSw.x, NODES.sBlueSw.y, th.blueCore, th.blueGlow, sBluePop);
-
-      // Secret Green Pressure Bracket + Keyhole Gate + Green Pip Gate
-      drawPressurePatch(-550, -482, 252, Math.max(0, Math.min(1, sGreenSpring.pos)), th);
+      drawPressurePatch(-562, -486, 252, Math.max(0, Math.min(1, sGreenSpring.pos)), th);
       drawPipLockGate(NODES.sKeyGate.x, NODES.sKeyGate.y, Math.max(0, Math.min(1, sKeyGateSpring.pos)), th, true);
       drawPipLockGate(NODES.sGreenGate.x, NODES.sGreenGate.y, Math.max(0, Math.min(1, sGreenSpring.pos)), th, false);
 
-      // Golden Key (either waiting on loop OR floating gently behind Dash!)
+      // Golden Key
       if (!sKeyUnlocked) {
         if (sHasKey) {
           const hp = headPos();
@@ -1321,16 +1323,16 @@ window.LinelightPuzzle = (function () {
         }
       }
 
-      // Secret Emerald Diamond Star!
+      // Secret Emerald Diamond Star
       drawDiamondGoal(NODES.sGoal.x, NODES.sGoal.y, th.greenCore, "#ffffff", th.greenGlow, pulse, secretSolved);
 
-      // Orange Synchronous Enemy on bottom secret rail!
+      // Orange Synchronous Enemy
       drawStarRibbon(
         [{ x: sOrangeX - ORANGE_HALF, y: 252 }, { x: sOrangeX + ORANGE_HALF, y: 252 }],
         th.orangeCore, th.orangeGlow, 3.8, "rgba(255, 162, 66, 0.18)", "rgba(255, 162, 66, 0)"
       );
 
-      // Upper-Left Loop Red Patrol!
+      // Spacious Loop Red Patrol
       const rp0 = getLoopPos(sLoopDist - 12);
       const rp1 = getLoopPos(sLoopDist);
       const rp2 = getLoopPos(sLoopDist + 12);
@@ -1425,7 +1427,7 @@ window.LinelightPuzzle = (function () {
     sKeyGateSpring = { pos: 0, vel: 0 };
     sGreenOpen = false;
     sGreenSpring = { pos: 0, vel: 0 };
-    sOrangeX = -230;
+    sOrangeX = -232;
     sOrangeDir = -1;
 
     if (alsoResetSecret) {
@@ -1544,12 +1546,14 @@ window.LinelightPuzzle = (function () {
 
       document.getElementById("linelightHint")?.addEventListener("click", () => {
         if (inSecretRoom()) {
-          if (!sKeyUnlocked && !sHasKey) {
-            setFeedback("隐藏关提示：先踩品红开关放橙光进中段再关门过桥；踩蓝开关打开左上红巡逻回路拿到金色钥匙！");
+          if (sOrangeX > NODES.sLowMagG.x) {
+            setFeedback("隐藏关提示：先踩品红开关放橙光进入中段，立刻回踩品红开关关门过桥（橙光只在你移动时跟着动！）。");
           } else if (!sGreenOpen) {
-            setFeedback("隐藏关提示：橙光只在你移动时跟着动！在蓝开关旁微调脚步，等橙光滑进左下绿夹槽瞬间回踩蓝开关困住它！");
+            setFeedback("隐藏关提示：踩蓝开关放橙光滑进左下绿夹槽，瞬间回踩蓝开关困住它并接通蓝桥！");
+          } else if (!sHasKey && !sKeyUnlocked) {
+            setFeedback("隐藏关提示：过蓝桥后向上进入宽敞回路，躲开红光拿走左侧金色钥匙！");
           } else {
-            setFeedback("隐藏关提示：绿门已开且钥匙在手，向左直通翡翠星！");
+            setFeedback("隐藏关提示：钥匙和绿门都就绪，向左直通翡翠星！");
           }
         } else if (redX > NODES.lowGate.x && blueState === 0) {
           setFeedback("提示：红光已被关在绿色感应区里，直接穿过右方绿门即可通关。");
@@ -1576,7 +1580,7 @@ window.LinelightPuzzle = (function () {
     },
     _solveSecret() {
       unlockSecretBranch();
-      sOrangeX = -515;
+      sOrangeX = -524;
       sGreenOpen = true;
       sGreenSpring = { pos: 1, vel: 0 };
       sKeyUnlocked = true;
@@ -1591,6 +1595,9 @@ window.LinelightPuzzle = (function () {
         if (onSecretSolveCb) onSecretSolveCb();
       }
     },
-    _getState: () => ({ pEdge, pT, blueState, redX, greenOpen, solved, secretUnlocked, secretSolved, sMagState, sBlueState, sHasKey, sKeyUnlocked, sOrangeX, sGreenOpen, camX }),
+    _clickCanvas(wx, wy) {
+      pointerWaypoints = computePointerWaypoints(wx, wy);
+    },
+    _getState: () => ({ pEdge, pT, head: headPos(), blueState, redX, greenOpen, solved, secretUnlocked, secretSolved, sMagState, sBlueState, sHasKey, sKeyUnlocked, sOrangeX, sGreenOpen, camX }),
   };
 })();

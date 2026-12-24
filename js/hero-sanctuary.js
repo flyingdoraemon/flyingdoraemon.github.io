@@ -748,7 +748,7 @@ window.HeroSanctuary = (function () {
       return [
         { id: "m1", x: p1.x, y: p1.y + 44, r: 22 },
         { id: "m2", x: p2.x - 13, y: p2.y + 24, r: 22 },
-        { id: "m3", x: p3.x + 28, y: p3.y + 18, r: 21 },
+        { id: "m3", x: p3.x + 76, y: p3.y + 2, r: 22 },
       ];
     }
     const pt = proj(sec.totemAnim, 2, 0);
@@ -1022,7 +1022,25 @@ window.HeroSanctuary = (function () {
       : { top: "#fbf6ee", roseL: "#df9686", roseR: "#b87166", tealL: "#6c9ea4", tealR: "#4e7c85", lavL: "#9589b8", lavR: "#6a608a", lockTop: "#d4d2ce", lockL: "#9ea2ab", lockR: "#797e89" };
 
     // Architectural palette per block (Back-to-Front Painter Order!)
-    // 1. Back-Right Mechanism III Support Pillar & Rotating Escher Bridge
+    // 1. Summit High Tower (z=4) drawn FIRST so Escher Bridge M3 fuses CLEANLY IN FRONT OF t2's vertical wall!
+    for (const [id, depth] of [["goal", 5.2], ["t1", 0.65], ["t2", 4.6]]) {
+      const n = nodes[id];
+      const hovTile = hoverInfo && hoverInfo.type === "tile" && hoverInfo.id === id && reachable.has(id);
+      drawIsoBlock(
+        n.x, n.y, n.z, depth,
+        id === "goal" && mainWon ? "#fff5cc" : pal.top,
+        pal.roseL, pal.tealR,
+        "rgba(36,38,48,0.13)",
+        {
+          goalPedestal: id === "goal",
+          won: mainWon,
+          archLeft: id === "goal",
+          highlightRing: hovTile,
+        }
+      );
+    }
+
+    // 2. Back-Right Mechanism III Support Pillar & Rotating Escher Bridge drawn SECOND -> ZERO clipping on t2 seam!
     const m3Unlocked = unlocks.linelight;
     const m3Pulse = pulseTarget === "m3" && pulseT > 0;
     const m3Hov = hoverInfo && hoverInfo.type === "handle" && hoverInfo.id === "m3";
@@ -1041,24 +1059,6 @@ window.HeroSanctuary = (function () {
       drawIsoBlock(item.n.x, item.n.y, item.n.z, item.depth, m3Top, m3L, m3R, "rgba(36,38,48,0.14)", {
         highlightRing: hovTile || m3Pulse,
       });
-    }
-
-    // 2. Summit High Tower (z=4) — drawn cleanly with Escher optical seam!
-    for (const [id, depth] of [["goal", 5.2], ["t1", 0.65], ["t2", 4.6]]) {
-      const n = nodes[id];
-      const hovTile = hoverInfo && hoverInfo.type === "tile" && hoverInfo.id === id && reachable.has(id);
-      drawIsoBlock(
-        n.x, n.y, n.z, depth,
-        id === "goal" && mainWon ? "#fff5cc" : pal.top,
-        pal.roseL, pal.tealR,
-        "rgba(36,38,48,0.13)",
-        {
-          goalPedestal: id === "goal",
-          won: mainWon,
-          archLeft: id === "goal",
-          highlightRing: hovTile,
-        }
-      );
     }
 
     // Golden Escher Optical Fusion Shimmer Seam when M3 is aligned!
@@ -1144,13 +1144,24 @@ window.HeroSanctuary = (function () {
     const idaPos = getIdaScreenPos(main, nodes);
     drawIda(idaPos.x, idaPos.y, idaPos.bob, mainWon, ts);
 
-    // 7. Two Iconic Monument Valley Crank Wheels (M1 on lower bridge, M3 on Escher tower!)
+    // 7. Two Iconic Monument Valley Crank Wheels (M1 on lower bridge, M3 cleanly offset on side axle — never covers m3_b!)
     const p1 = proj(1, 2, 0);
     const p3 = proj(2, -2, 2);
     const m1ShakeX = lockShake.id === "m1" ? Math.sin(lockShake.t * 28) * 3 : 0;
     const m3ShakeX = lockShake.id === "m3" ? Math.sin(lockShake.t * 28) * 3 : 0;
     drawCrankWheel(p1.x, p1.y + 44, main.rot1Anim * (Math.PI / 2), m1Unlocked, m1Hov, m1Pulse, m1ShakeX);
-    drawCrankWheel(p3.x + 28, p3.y + 18, main.rot3Anim * (Math.PI / 2), m3Unlocked, m3Hov, m3Pulse, m3ShakeX);
+
+    // Side stone axle connecting M3's turret out to Wheel III at (p3.x + 76, p3.y + 2)
+    ctx.save();
+    ctx.strokeStyle = m3Unlocked ? pal.lavR : pal.lockR;
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(p3.x + 50, p3.y + 2);
+    ctx.lineTo(p3.x + 76 + m3ShakeX, p3.y + 2);
+    ctx.stroke();
+    ctx.restore();
+    drawCrankWheel(p3.x + 76, p3.y + 2, main.rot3Anim * (Math.PI / 2), m3Unlocked, m3Hov, m3Pulse, m3ShakeX);
 
     // Tiny subtle mechanism numeral tags (I / II / III) so players connect them instantly to the 3 monuments!
     ctx.save();
@@ -1160,7 +1171,7 @@ window.HeroSanctuary = (function () {
     for (const [label, x, y, on] of [
       ["I", p1.x, p1.y + 72, m1Unlocked],
       ["II", p2.x - 13, p2.y + 74, m2Unlocked],
-      ["III", p3.x + 28, p3.y + 46, m3Unlocked],
+      ["III", p3.x + 76, p3.y + 30, m3Unlocked],
     ]) {
       ctx.fillStyle = on ? "rgba(235, 176, 94, 0.92)" : "rgba(130, 134, 148, 0.72)";
       ctx.fillText(label, x, y);
