@@ -155,35 +155,45 @@ window.SizeablePuzzle = (function () {
 
   function buildTurtleMesh() {
     const g = new T.Group();
-    const shell = new T.Mesh(
-      new T.DodecahedronGeometry(0.24, 0),
-      flatMat(0x3ba368, { emissive: 0x1d5235, emissiveIntensity: 0.24 })
+    // Warm cream plastron rim so the domed green shell pops crisply inside the cavity
+    const rim = new T.Mesh(
+      new T.CylinderGeometry(0.28, 0.29, 0.08, 10),
+      flatMat(0xd8c896, { emissive: 0x3f361e, emissiveIntensity: 0.14 })
     );
-    shell.scale.set(1.1, 0.72, 1.24);
-    shell.position.y = 0.14;
+    rim.position.y = 0.09;
+    g.add(rim);
+
+    // Tall, plump, vividly green domed turtle shell (clearly readable at a glance!)
+    const shell = new T.Mesh(
+      new T.DodecahedronGeometry(0.28, 0),
+      flatMat(0x40bd75, { emissive: 0x1e663e, emissiveIntensity: 0.32 })
+    );
+    shell.scale.set(1.06, 0.98, 1.18);
+    shell.position.y = 0.25;
     shell.castShadow = true;
     g.add(shell);
 
-    const skinMat = flatMat(0x7dd18a);
-    const head = new T.Mesh(new T.IcosahedronGeometry(0.11, 0), skinMat);
-    head.position.set(0, 0.15, 0.31);
+    const skinMat = flatMat(0x88e094, { emissive: 0x22542b, emissiveIntensity: 0.2 });
+    const head = new T.Mesh(new T.IcosahedronGeometry(0.145, 0), skinMat);
+    head.position.set(0, 0.23, 0.36);
     g.add(head);
 
     const eyeMat = new T.MeshBasicMaterial({ color: 0x121a16 });
-    const eyeL = new T.Mesh(new T.SphereGeometry(0.022, 6, 6), eyeMat);
-    eyeL.position.set(0.05, 0.18, 0.38);
+    const eyeL = new T.Mesh(new T.SphereGeometry(0.032, 6, 6), eyeMat);
+    eyeL.position.set(0.068, 0.27, 0.46);
     const eyeR = eyeL.clone();
-    eyeR.position.x = -0.05;
+    eyeR.position.x = -0.068;
     g.add(eyeL, eyeR);
 
-    for (const [fx, fz] of [[-0.18, 0.14], [0.18, 0.14], [-0.16, -0.15], [0.16, -0.15]]) {
-      const foot = new T.Mesh(new T.BoxGeometry(0.1, 0.06, 0.14), skinMat);
-      foot.position.set(fx, 0.04, fz);
+    for (const [fx, fz] of [[-0.22, 0.16], [0.22, 0.16], [-0.2, -0.17], [0.2, -0.17]]) {
+      const foot = new T.Mesh(new T.BoxGeometry(0.12, 0.09, 0.16), skinMat);
+      foot.position.set(fx, 0.055, fz);
       g.add(foot);
     }
-    const hit = new T.Mesh(new T.SphereGeometry(0.46, 8, 8), new T.MeshBasicMaterial({ visible: false }));
-    hit.position.y = 0.15;
+    const hit = new T.Mesh(new T.SphereGeometry(0.55, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    hit.position.set(0, 0.24, 0.08);
     g.add(hit);
+    g.scale.setScalar(1.22);
     g.traverse((ch) => { ch.userData.pickType = "turtle"; });
     return g;
   }
@@ -259,19 +269,19 @@ window.SizeablePuzzle = (function () {
     underTip.rotation.x = Math.PI;
     island.add(underTip);
 
-    // Warm Soil Layer with a real HOLLOW recessed cavity carved INSIDE the back wall (x: 0..1.1, z: -2.85..-1.95)
+    // Warm Soil Layer with a real HOLLOW recessed cavity carved INSIDE the back wall (x: -0.05..1.15, z: -2.85..-1.9)
     // ZERO protruding back ledge — completely hidden from default front POV!
     const soilMat = flatMat(0x8e6b52);
-    const soilMain = new T.Mesh(new T.BoxGeometry(5.7, 0.62, 4.8), soilMat);
-    soilMain.position.set(0, -0.58, 0.45);
+    const soilMain = new T.Mesh(new T.BoxGeometry(5.7, 0.72, 4.75), soilMat);
+    soilMain.position.set(0, -0.63, 0.475);
     soilMain.receiveShadow = true;
     soilMain.castShadow = true;
-    const soilBackL = new T.Mesh(new T.BoxGeometry(2.85, 0.62, 0.9), soilMat);
-    soilBackL.position.set(-1.425, -0.58, -2.4);
+    const soilBackL = new T.Mesh(new T.BoxGeometry(2.8, 0.72, 0.95), soilMat);
+    soilBackL.position.set(-1.45, -0.63, -2.375);
     soilBackL.receiveShadow = true;
     soilBackL.castShadow = true;
-    const soilBackR = new T.Mesh(new T.BoxGeometry(1.75, 0.62, 0.9), soilMat);
-    soilBackR.position.set(1.975, -0.58, -2.4);
+    const soilBackR = new T.Mesh(new T.BoxGeometry(1.7, 0.72, 0.95), soilMat);
+    soilBackR.position.set(2.0, -0.63, -2.375);
     soilBackR.receiveShadow = true;
     soilBackR.castShadow = true;
     island.add(soilMain, soilBackL, soilBackR);
@@ -347,18 +357,18 @@ window.SizeablePuzzle = (function () {
     island.add(cornerGroundBlock);
 
     // ---------- Inside-Island Recessed Spring Secret Cavity (100% flush with back wall, invisible from front POV!) ----------
-    const nookFloor = new T.Mesh(new T.BoxGeometry(1.12, 0.08, 0.9), flatMat(0x4a3d33));
-    nookFloor.position.set(0.55, -0.85, -2.4);
+    const nookFloor = new T.Mesh(new T.BoxGeometry(1.22, 0.08, 0.95), flatMat(0x6e6052));
+    nookFloor.position.set(0.55, -0.95, -2.375);
     island.add(nookFloor);
 
     turtleGroup = buildTurtleMesh();
-    turtleGroup.position.set(0.55, -0.81, -2.5);
+    turtleGroup.position.set(0.55, -0.9, -2.44);
     turtleGroup.rotation.y = Math.PI;
     island.add(turtleGroup);
 
     // Flush soil-colored shutter panel covering the cavity in Winter/Autumn; recedes smoothly inward in Spring!
-    turfDoor = new T.Mesh(new T.BoxGeometry(1.12, 0.62, 0.14), flatMat(0x8e6b52));
-    turfDoor.position.set(0.55, -0.58, -2.79);
+    turfDoor = new T.Mesh(new T.BoxGeometry(1.22, 0.72, 0.14), flatMat(0x8e6b52));
+    turfDoor.position.set(0.55, -0.63, -2.79);
     turfDoor.castShadow = true;
     island.add(turfDoor);
 
@@ -746,7 +756,8 @@ window.SizeablePuzzle = (function () {
     if (pEl) pEl.textContent = `🏛️ ${placedCount()}/3`;
     const tEl = document.getElementById("sizeableTurtleBadge");
     if (tEl) {
-      tEl.textContent = turtleFound ? "🐢 1/1" : "🐢 0/1";
+      tEl.hidden = !turtleFound;
+      tEl.textContent = "🐢 1/1";
       tEl.classList.toggle("found", turtleFound);
     }
     // Authentic Sizeable Top-Left 3 Monolith Clue Badges!
@@ -1126,7 +1137,7 @@ window.SizeablePuzzle = (function () {
     // 7. Hidden Turtle Spin-Vanish
     if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
       turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
-      const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
+      const s = Math.max(0.001, 1.22 * (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
       turtleGroup.scale.setScalar(s);
       turtleGroup.rotation.y += dt * 10;
       if (turtleVanishT >= 1) turtleGroup.visible = false;
@@ -1279,7 +1290,7 @@ window.SizeablePuzzle = (function () {
       turtleFound = false;
       turtleVanishT = 0;
       turtleGroup.visible = true;
-      turtleGroup.scale.setScalar(1);
+      turtleGroup.scale.setScalar(1.22);
       turtleGroup.rotation.set(0, Math.PI, 0);
     }
     for (const p of Object.values(pillarObjs)) {
