@@ -439,13 +439,15 @@
     const modal = document.getElementById("brokenBulbModal");
     const noticeView = document.getElementById("bulbNoticeView");
     const shikakuView = document.getElementById("shikakuView");
+    const titleEl = document.getElementById("brokenBulbTitle");
+    const descEl = document.getElementById("brokenBulbDesc");
     const closeBtn = document.getElementById("closeBulbModal");
     const acceptBtn = document.getElementById("acceptShikakuBtn");
-    const repairBtn = document.getElementById("repairBulbOnlyBtn");
+    const selfHealBtn = document.getElementById("selfHealOkBtn");
 
-    const closeModal = (repair = false) => {
+    const closeModal = () => {
       if (modal) modal.hidden = true;
-      if (repair) window.AkariPuzzle.repairSecretBulb(unlocked.bulbShikaku);
+      if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
     };
 
     acceptBtn?.addEventListener("click", () => {
@@ -458,19 +460,38 @@
       window.ChimeAudio.tap(6);
     });
 
-    repairBtn?.addEventListener("click", () => {
-      window.ChimeAudio.tap(3);
-      closeModal(true);
+    selfHealBtn?.addEventListener("click", () => {
+      window.ChimeAudio.akariSmile();
+      closeModal();
     });
-    closeBtn?.addEventListener("click", () => closeModal(unlocked.bulbShikaku));
+    closeBtn?.addEventListener("click", closeModal);
     modal?.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal(unlocked.bulbShikaku);
+      if (e.target === modal) closeModal();
     });
 
     return function openBrokenBulbModal() {
       if (!modal) return;
       if (noticeView) noticeView.hidden = false;
       if (shikakuView) shikakuView.hidden = true;
+
+      if (unlocked.bulbShikaku) {
+        // Already solved Shikaku: playful self-healing response!
+        if (titleEl) titleEl.textContent = "诶呀，又被你点坏了";
+        if (descEl) descEl.textContent = "但是你已经把隐藏的题目做出来了，这个灯泡好像自己就可以复原了！";
+        if (acceptBtn) acceptBtn.textContent = "再玩一次 Shikaku（数方）→";
+        if (selfHealBtn) selfHealBtn.hidden = false;
+        // Bulb self-repairs quietly in the background too!
+        setTimeout(() => {
+          if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
+        }, 1200);
+      } else {
+        // First time before solving Shikaku: NO repair-only button!
+        if (titleEl) titleEl.textContent = "诶呀，灯泡被你点坏了";
+        if (descEl) descEl.innerHTML = "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道来自 <strong>pzplus</strong> 的新类型纸笔谜题：<strong>Shikaku（数方）</strong>！";
+        if (acceptBtn) acceptBtn.textContent = "作为补偿，来做一道新谜题 →";
+        if (selfHealBtn) selfHealBtn.hidden = true;
+      }
+
       modal.hidden = false;
     };
   }
