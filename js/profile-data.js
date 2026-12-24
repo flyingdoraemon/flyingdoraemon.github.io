@@ -129,9 +129,10 @@ window.PROFILE_DATA = {
     },
   ],
 
-  /* 碑 I & 碑 III 解锁后底部寄语 */
+  /* 碑 I / II / III 解锁后底部寄语 */
   unlockNotes: {
     akari: "如果你也是谜题的爱好者，欢迎交流！",
+    sizeableDiscussionsUrl: "https://github.com/flyingdoraemon/flyingdoraemon.github.io/discussions",
     linelight: "如果有任何想聊的欢迎找我！任何内容都可以（游戏 / 旅游 / 音乐 / AI / 运动等等！），我们约饭 / 约 coffee chat / 线上都可以！如果你聊得开心我可以请你好吃的 or 好喝的！",
   },
 

@@ -259,11 +259,22 @@ window.SizeablePuzzle = (function () {
     underTip.rotation.x = Math.PI;
     island.add(underTip);
 
-    const soilSlab = new T.Mesh(new T.BoxGeometry(5.7, 0.62, 5.7), flatMat(0x8e6b52));
-    soilSlab.position.set(0, -0.58, 0);
-    soilSlab.receiveShadow = true;
-    soilSlab.castShadow = true;
-    island.add(soilSlab);
+    // Warm Soil Layer with a real HOLLOW recessed cavity carved INSIDE the back wall (x: 0..1.1, z: -2.85..-1.95)
+    // ZERO protruding back ledge — completely hidden from default front POV!
+    const soilMat = flatMat(0x8e6b52);
+    const soilMain = new T.Mesh(new T.BoxGeometry(5.7, 0.62, 4.8), soilMat);
+    soilMain.position.set(0, -0.58, 0.45);
+    soilMain.receiveShadow = true;
+    soilMain.castShadow = true;
+    const soilBackL = new T.Mesh(new T.BoxGeometry(2.85, 0.62, 0.9), soilMat);
+    soilBackL.position.set(-1.425, -0.58, -2.4);
+    soilBackL.receiveShadow = true;
+    soilBackL.castShadow = true;
+    const soilBackR = new T.Mesh(new T.BoxGeometry(1.75, 0.62, 0.9), soilMat);
+    soilBackR.position.set(1.975, -0.58, -2.4);
+    soilBackR.receiveShadow = true;
+    soilBackR.castShadow = true;
+    island.add(soilMain, soilBackL, soilBackR);
 
     // Main Seasonal Ground
     const gMat1 = flatMat(0x82c47c);
@@ -335,20 +346,19 @@ window.SizeablePuzzle = (function () {
     cornerGroundBlock.position.set(2.05, 0.0, 2.02);
     island.add(cornerGroundBlock);
 
-    // ---------- Back-Side Spring Secret Chamber (Spring Sun=M opens -> Hidden Turtle 🐢!) ----------
-    const nookFloor = new T.Mesh(new T.BoxGeometry(1.18, 0.16, 0.96), flatMat(0x5b6a5d));
-    nookFloor.position.set(0.45, -0.52, -3.14);
+    // ---------- Inside-Island Recessed Spring Secret Cavity (100% flush with back wall, invisible from front POV!) ----------
+    const nookFloor = new T.Mesh(new T.BoxGeometry(1.12, 0.08, 0.9), flatMat(0x4a3d33));
+    nookFloor.position.set(0.55, -0.85, -2.4);
     island.add(nookFloor);
 
     turtleGroup = buildTurtleMesh();
-    turtleGroup.position.set(0.45, -0.42, -3.14);
+    turtleGroup.position.set(0.55, -0.81, -2.5);
     turtleGroup.rotation.y = Math.PI;
     island.add(turtleGroup);
 
-    const doorMat = flatMat(0x82c47c);
-    seasonGroundMats.push(doorMat);
-    turfDoor = new T.Mesh(new T.BoxGeometry(1.26, 0.74, 1.04), doorMat);
-    turfDoor.position.set(0.45, -0.18, -3.14);
+    // Flush soil-colored shutter panel covering the cavity in Winter/Autumn; recedes smoothly inward in Spring!
+    turfDoor = new T.Mesh(new T.BoxGeometry(1.12, 0.62, 0.14), flatMat(0x8e6b52));
+    turfDoor.position.set(0.55, -0.58, -2.79);
     turfDoor.castShadow = true;
     island.add(turfDoor);
 
@@ -1081,9 +1091,13 @@ window.SizeablePuzzle = (function () {
       }
     }
 
-    // 5. Natural Seasonal Corner Terrace (lowers in Autumn -> Pillar #1) + Spring Back Turf Chamber (Turtle!)
+    // 5. Natural Seasonal Corner Terrace (lowers in Autumn -> Pillar #1) + Flush Back Soil Shutter (recedes in Spring -> Turtle!)
     cornerGroundBlock.position.y += ((isAutumn() ? -1.04 : 0.0) - cornerGroundBlock.position.y) * lerp;
-    turfDoor.position.y += ((isSpring() ? -0.82 : -0.18) - turfDoor.position.y) * lerp;
+    turfDoor.position.z += ((isSpring() ? -2.02 : -2.79) - turfDoor.position.z) * lerp;
+    const doorScaleTarget = isSpring() ? 0.01 : 1.0;
+    const ds = turfDoor.scale.z + (doorScaleTarget - turfDoor.scale.z) * lerp;
+    turfDoor.scale.set(1, 1, ds);
+    turfDoor.visible = ds > 0.04;
 
     // 6. Draggable Top Hat (stays visible continuously across Spring & Autumn once snowman melts!)
     droppedHat.visible = hatReady;
@@ -1226,7 +1240,7 @@ window.SizeablePuzzle = (function () {
       msg = "提示：小鸟筑巢完成！把太阳缩到冬天❄️（S）让树叶落尽，把鸟巢里的光柱 #3 拖进祭坛方框！";
     } else if (!turtleFound) {
       targetAzimuth = Math.PI - 0.16;
-      msg = "彩蛋提示：把太阳调到春天🌸（M），旋转到岛屿背面，草皮暗格里藏着小乌龟 🐢";
+      msg = "彩蛋提示：把太阳调到春天🌸（M），旋转到岛屿背面土层暗格里看看 🐢";
     } else {
       msg = "✦ Seasons 四季岛三根光柱和隐藏小乌龟已全部集齐！";
     }
@@ -1466,9 +1480,9 @@ window.SizeablePuzzle = (function () {
     },
     _collectTurtle: collectTurtle,
     _orbitToTurfBack() {
-      targetAzimuth = Math.PI - 0.16;
+      targetAzimuth = Math.PI - 0.12;
       azimuth = targetAzimuth;
-      targetPolar = 1.04;
+      targetPolar = 1.24;
       polar = targetPolar;
     },
     _getState: () => ({ sizes: { ...sizes }, midSnapped, topSnapped, snowmanBuilt, hatReady, hatMoved, nestBuilt, birdFlyT, pillarsPlaced: { ...pillarsPlaced }, turtleFound, solved }),

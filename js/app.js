@@ -291,6 +291,7 @@
               )
               .join("")}
           </div>
+          ${data.unlockNotes?.sizeableDiscussionsUrl ? `<p class="unlock-footnote">如果有其他你很喜欢的游戏，欢迎来<a class="inline-accent-link" href="${data.unlockNotes.sizeableDiscussionsUrl}" target="_blank" rel="noopener noreferrer">这里 ↗</a>推荐！如果是多人游戏，也可以带我一起玩！</p>` : ""}
         </div>
       `;
     } else if (id === "linelight") {
@@ -379,8 +380,6 @@
 
     const akSec = document.getElementById("akariSecretBadge");
     if (akSec) akSec.hidden = !unlocked.bulbShikaku;
-    const llSec = document.getElementById("linelightSecretBadge");
-    if (llSec) llSec.hidden = !unlocked.linelightSecret;
 
     const turtlePanel = document.getElementById("unlock-turtle");
     if (turtlePanel) {

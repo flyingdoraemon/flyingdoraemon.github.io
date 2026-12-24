@@ -632,6 +632,18 @@ main {
   color: #a676eb;
 }
 
+.chip-emerald {
+  background: rgba(47, 159, 104, 0.16);
+  color: var(--accent-ok);
+  transition: all 0.3s ease;
+}
+
+.chip-emerald.found {
+  background: #2f9f68;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(47, 159, 104, 0.44);
+}
+
 .chip-turtle {
   background: rgba(77, 143, 125, 0.15);
   color: var(--accent-ok);
@@ -1302,6 +1314,19 @@ main {
   font-size: 0.83rem;
   color: var(--ink-secondary);
   line-height: 1.65;
+}
+
+.inline-accent-link {
+  color: var(--mv-teal);
+  font-weight: 600;
+  margin: 0 0.16rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--mv-teal) 45%, transparent);
+  transition: color 0.18s, border-color 0.18s;
+}
+
+.inline-accent-link:hover {
+  color: var(--accent-gold);
+  border-color: var(--accent-gold);
 }
 
 .timeline-item {

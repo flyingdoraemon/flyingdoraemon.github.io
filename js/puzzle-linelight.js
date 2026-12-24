@@ -390,6 +390,19 @@ window.LinelightPuzzle = (function () {
     }
   }
 
+  function syncSecretBadge() {
+    const el = document.getElementById("linelightSecretBadge");
+    if (!el) return;
+    if (!secretUnlocked && !secretSolved) {
+      el.hidden = true;
+      el.classList.remove("found");
+      return;
+    }
+    el.hidden = false;
+    el.textContent = secretSolved ? "◆ 1/1" : "◆ 0/1";
+    el.classList.toggle("found", secretSolved);
+  }
+
   function unlockSecretBranch() {
     if (secretUnlocked) return;
     secretUnlocked = true;
@@ -397,7 +410,7 @@ window.LinelightPuzzle = (function () {
     const th = getTheme();
     spawnSparks(NODES.start.x, NODES.start.y, th.purple, 22);
     window.ChimeAudio.secretReveal();
-    setFeedback("✦ 左侧出现了隐藏紫轨！向左滑动探索秘密关卡");
+    syncSecretBadge();
   }
 
   function advancePlayer(dirX, dirY, dt, preferTurnAxis = false) {
@@ -813,7 +826,7 @@ window.LinelightPuzzle = (function () {
         secretSolved = true;
         spawnSparks(NODES.sGoal.x, NODES.sGoal.y, getTheme().greenCore, 28);
         window.ChimeAudio.turtle();
-        setFeedback("✦ 隐藏翡翠星已收集！向右滑可随时返回主轨道");
+        syncSecretBadge();
         if (onSecretSolveCb) onSecretSolveCb();
       }
     }
@@ -1432,6 +1445,7 @@ window.LinelightPuzzle = (function () {
     camX = 0;
     targetCamX = 0;
     initTrailAt("eEntry", 0.42);
+    syncSecretBadge();
     setFeedback("方向键 / WASD 或直接点击拖曳轨道");
   }
 
@@ -1470,6 +1484,7 @@ window.LinelightPuzzle = (function () {
 
       initTrailAt("eEntry", 0.42);
       if (alreadyUnlocked) forceSolveVisual();
+      syncSecretBadge();
 
       canvas.addEventListener("pointerdown", (e) => {
         isDragging = true;
@@ -1574,7 +1589,10 @@ window.LinelightPuzzle = (function () {
       targetCamX = -W;
       if (!secretSolved) {
         secretSolved = true;
+        syncSecretBadge();
         if (onSecretSolveCb) onSecretSolveCb();
+      } else {
+        syncSecretBadge();
       }
     },
     _clickCanvas(wx, wy) {
