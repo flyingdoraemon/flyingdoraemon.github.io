@@ -157,9 +157,9 @@ window.SizeablePuzzle = (function () {
   function buildTurtleMesh() {
     // Dainty, cute low-poly Sizeable-style pastel tortoise (compact silhouette with clear headroom!)
     const g = new T.Group();
-    const skinMat = flatMat(0x9be2a0, { emissive: 0x1d4d26, emissiveIntensity: 0.16 });
-    const shellMainMat = flatMat(0x3ca36d, { emissive: 0x164a30, emissiveIntensity: 0.22 });
-    const shellTopMat = flatMat(0x57bf82, { emissive: 0x1b5234, emissiveIntensity: 0.18 });
+    const skinMat = flatMat(0x9be2a0);
+    const shellMainMat = flatMat(0x3ca36d);
+    const shellTopMat = flatMat(0x57bf82);
     const rimMat = flatMat(0xf4e5bd);
 
     // Cream-beige scalloped underside shell rim (plastron)
@@ -397,10 +397,6 @@ window.SizeablePuzzle = (function () {
     const nookFloor = new T.Mesh(new T.BoxGeometry(1.22, 0.08, 0.95), flatMat(0x7c6f60));
     nookFloor.position.set(0.55, -0.95, -2.375);
     island.add(nookFloor);
-
-    const nookLight = new T.PointLight(0xfff5dc, 0.9, 2.4);
-    nookLight.position.set(0.55, -0.52, -2.68);
-    island.add(nookLight);
 
     turtleGroup = buildTurtleMesh();
     turtleGroup.position.set(0.55, -0.91, -2.56);
