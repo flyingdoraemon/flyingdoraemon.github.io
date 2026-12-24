@@ -260,6 +260,7 @@
             </div>`
             )
             .join("")}
+          ${data.unlockNotes?.akari ? `<p class="unlock-footnote">${data.unlockNotes.akari}</p>` : ""}
         </div>
       `;
     } else if (id === "sizeable") {
@@ -313,6 +314,7 @@
           <div class="cards-grid-3">
             ${data.projects.map(renderLinkableCard).join("")}
           </div>
+          ${data.unlockNotes?.linelight ? `<p class="unlock-footnote">${data.unlockNotes.linelight}</p>` : ""}
         </div>
       `;
     }

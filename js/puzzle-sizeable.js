@@ -93,12 +93,9 @@ window.SizeablePuzzle = (function () {
   let treeCanopyMats = [];
   let birdGroup = null;
   let nestGroup = null;
-  let autumnBlock = null;
-  let springBlock = null;
-  let winterBlock = null;
+  let cornerGroundBlock = null;
   let turfDoor = null;
   let snowmanHatOnHead = null;
-  let puddleMesh = null;
   let droppedHat = null;
   let snapGhostPillar = null;
   let snapGhostSnow = null;
@@ -318,28 +315,25 @@ window.SizeablePuzzle = (function () {
       socketWorldPos.push(new T.Vector3(sx, 0.86, sz));
     }
 
-    // ---------- Front-Right Seasonal Corner Blocks (3 seasonal elevator blocks — Autumn lowers for Pillar #1!) ----------
-    const cornerAlcove = new T.Mesh(new T.BoxGeometry(1.18, 0.12, 1.18), flatMat(0xb8a790));
+    // ---------- Front-Right Natural Seasonal Corner Terrace (lowers smoothly into island in Autumn -> Pillar #1!) ----------
+    const cornerAlcove = new T.Mesh(new T.BoxGeometry(1.22, 0.12, 1.22), flatMat(0xb8a790));
     cornerAlcove.position.set(2.05, 0.04, 2.02);
     island.add(cornerAlcove);
 
-    // Autumn Maple Stone Block (lowers when Sun = Autumn L -> reveals Pillar #1!)
-    autumnBlock = new T.Mesh(new T.BoxGeometry(1.18, 1.02, 1.18), flatMat(0xd6834b));
-    autumnBlock.position.set(2.05, 0.54, 2.02);
-    autumnBlock.castShadow = true;
-    autumnBlock.receiveShadow = true;
-    island.add(autumnBlock);
-
-    // Decorative Companion Seasonal Blocks (Spring green & Winter icy) visibly step with the Sun!
-    springBlock = new T.Mesh(new T.BoxGeometry(0.54, 0.72, 0.54), flatMat(0x6fb874));
-    springBlock.position.set(1.12, 0.36, 2.34);
-    springBlock.castShadow = true;
-    island.add(springBlock);
-
-    winterBlock = new T.Mesh(new T.BoxGeometry(0.54, 0.72, 0.54), flatMat(0xbcdcf0));
-    winterBlock.position.set(2.38, 0.36, 1.08);
-    winterBlock.castShadow = true;
-    island.add(winterBlock);
+    cornerGroundBlock = new T.Group();
+    const cornerSoil = new T.Mesh(new T.BoxGeometry(1.36, 0.86, 1.36), flatMat(0x8e6b52));
+    cornerSoil.position.y = 0.43;
+    cornerSoil.castShadow = true;
+    cornerSoil.receiveShadow = true;
+    const cornerTurfMat = flatMat(0x82c47c);
+    seasonGroundMats.push(cornerTurfMat);
+    const cornerTurf = new T.Mesh(new T.BoxGeometry(1.4, 0.22, 1.4), cornerTurfMat);
+    cornerTurf.position.y = 0.94;
+    cornerTurf.castShadow = true;
+    cornerTurf.receiveShadow = true;
+    cornerGroundBlock.add(cornerSoil, cornerTurf);
+    cornerGroundBlock.position.set(2.05, 0.0, 2.02);
+    island.add(cornerGroundBlock);
 
     // ---------- Back-Side Spring Secret Chamber (Spring Sun=M opens -> Hidden Turtle 🐢!) ----------
     const nookFloor = new T.Mesh(new T.BoxGeometry(1.18, 0.16, 0.96), flatMat(0x5b6a5d));
@@ -514,15 +508,7 @@ window.SizeablePuzzle = (function () {
     scene.add(topSnowG);
     registerObj("topSnow", topSnowG, topSnowV, 0.001);
 
-    // Melted Snowman Puddle & Draggable Black Top Hat (Autumn after building snowman!)
-    puddleMesh = new T.Mesh(
-      new T.CylinderGeometry(0.74, 0.74, 0.04, 12),
-      new T.MeshStandardMaterial({ color: 0x62c5d8, roughness: 0.15, transparent: true, opacity: 0.85 })
-    );
-    puddleMesh.position.set(BASE_SNOW_POS.x, 0.02, BASE_SNOW_POS.z);
-    puddleMesh.visible = false;
-    island.add(puddleMesh);
-
+    // Draggable Black Top Hat left behind when Snowman melts in Spring OR Autumn!
     droppedHat = buildTopHat();
     droppedHat.position.set(BASE_SNOW_POS.x, 0.04, BASE_SNOW_POS.z);
     droppedHat.scale.setScalar(1.22);
@@ -675,11 +661,12 @@ window.SizeablePuzzle = (function () {
 
     if (id === "sun") {
       syncSeasonBackdrop();
-      if (isAutumn() && snowmanBuilt && !hatReady) {
+      // Switching to EITHER Spring (M) OR Autumn (L) melts the built Snowman & leaves the Top Hat!
+      if (!isWinter() && snowmanBuilt && !hatReady) {
         hatReady = true;
         hatMeltT = 0.001;
         droppedHat.position.set(BASE_SNOW_POS.x, midTopY() + 0.45, BASE_SNOW_POS.z);
-        spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.45, BASE_SNOW_POS.z), 0x8cdcf5, 16, 1.6);
+        spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.45, BASE_SNOW_POS.z), 0xffffff, 16, 1.5);
         window.ChimeAudio.tap(6);
       }
       if (isSpring() && sizes.tree === 2) {
@@ -702,7 +689,7 @@ window.SizeablePuzzle = (function () {
     p2PopT = 0.001;
     if (animateFlip) {
       hatFlipStart.copy(droppedHat.position);
-      hatFlipEnd.set(BASE_SNOW_POS.x + 0.96, 0.04, BASE_SNOW_POS.z + 0.34);
+      hatFlipEnd.set(BASE_SNOW_POS.x - 0.92, 0.04, BASE_SNOW_POS.z + 0.16);
       hatFlipT = 0.001;
     }
     spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.35, BASE_SNOW_POS.z), 0xffe08a, 18, 1.65);
@@ -763,7 +750,7 @@ window.SizeablePuzzle = (function () {
     if (pillarsPlaced[id]) return true;
     const p = pillarObjs[id];
     if (p && p.detached) return true;
-    if (id === "p1") return isAutumn() && autumnBlock.position.y < -0.05;
+    if (id === "p1") return isAutumn() && cornerGroundBlock.position.y < -0.55;
     if (id === "p2") return hatMoved;
     if (id === "p3") return nestBuilt && isWinter() && sizes.tree === 2;
     return false;
@@ -1094,14 +1081,11 @@ window.SizeablePuzzle = (function () {
       }
     }
 
-    // 5. Seasonal Corner Elevator Blocks + Spring Back Turf Chamber!
-    autumnBlock.position.y += ((isAutumn() ? -0.46 : 0.54) - autumnBlock.position.y) * lerp;
-    springBlock.position.y += ((isSpring() ? 0.08 : 0.38) - springBlock.position.y) * lerp;
-    winterBlock.position.y += ((isWinter() ? 0.08 : 0.38) - winterBlock.position.y) * lerp;
+    // 5. Natural Seasonal Corner Terrace (lowers in Autumn -> Pillar #1) + Spring Back Turf Chamber (Turtle!)
+    cornerGroundBlock.position.y += ((isAutumn() ? -1.04 : 0.0) - cornerGroundBlock.position.y) * lerp;
     turfDoor.position.y += ((isSpring() ? -0.82 : -0.18) - turfDoor.position.y) * lerp;
 
-    // 6. Melted Puddle & Draggable Top Hat (smooth melt-settle + parabolic flip-aside animation!)
-    puddleMesh.visible = hatReady && !isWinter();
+    // 6. Draggable Top Hat (stays visible continuously across Spring & Autumn once snowman melts!)
     droppedHat.visible = hatReady;
     if (droppedHat.visible && (!draggingItem || draggingItem.kind !== "hat")) {
       if (hatFlipT > 0 && hatFlipT < 1) {
@@ -1116,10 +1100,10 @@ window.SizeablePuzzle = (function () {
           hatMeltT = Math.min(1, hatMeltT + dt * 1.9);
           const ease = 1 - Math.pow(1 - hatMeltT, 3);
           const startY = midTopY() + 0.45;
-          droppedHat.position.y = startY * (1 - ease) + 0.05 * ease;
+          droppedHat.position.y = startY * (1 - ease) + 0.04 * ease;
           droppedHat.rotation.z = Math.sin(hatMeltT * Math.PI * 2) * (1 - hatMeltT) * 0.24;
         } else {
-          droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.4)) * 0.05;
+          droppedHat.position.y = 0.04 + Math.abs(Math.sin(time * 3.4)) * 0.045;
           droppedHat.rotation.z = 0;
         }
       }
@@ -1233,7 +1217,7 @@ window.SizeablePuzzle = (function () {
       msg = "提示：太阳缩到 S 切冬天❄️：把双扣底座雪球放大到 L，再把树枝中雪球（M）与胡萝卜雪人头（S）依次左键拖放叠上去！";
     } else if (!pillarsPlaced.p2) {
       targetAzimuth = 0.58;
-      msg = "提示：切回秋天🍁（太阳 L）融化雪人，左键拖开（或点击）留下的黑色礼帽，把光柱 #2 拖进祭坛方框！";
+      msg = "提示：切到春天🌸（M）或秋天🍁（L）融化雪人，左键拖开（或点击）留下的黑色礼帽，把光柱 #2 拖进祭坛方框！";
     } else if (!nestBuilt) {
       targetAzimuth = 0.88;
       msg = "提示：把角落大树放大到 L，再把太阳调到春天🌸（M），木桩上的小蓝鸟就会飞进去筑巢！";

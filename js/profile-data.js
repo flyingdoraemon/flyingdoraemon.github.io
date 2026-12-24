@@ -71,23 +71,23 @@ window.PROFILE_DATA = {
     },
   ],
 
-  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（全套对照官方重绘 SVG 图标） */
+  /* 碑 II · Sizeable 解锁：喜欢玩的游戏（无括号简洁名 + 主题矢量图标） */
   gameCategories: [
     {
       group: "像素 · 四幻神",
       items: [
-        { name: "Minecraft (MC)", iconKey: "mc", url: "" },
-        { name: "Terraria (泰拉瑞亚)", iconKey: "tr", url: "" },
-        { name: "Don't Starve (饥荒)", iconKey: "dst", url: "" },
-        { name: "Stardew Valley (星露谷物语)", iconKey: "stardew", url: "" },
+        { name: "Minecraft", iconKey: "mc", url: "" },
+        { name: "Terraria", iconKey: "tr", url: "" },
+        { name: "Don't Starve", iconKey: "dst", url: "" },
+        { name: "Stardew Valley", iconKey: "stardew", url: "" },
       ],
     },
     {
       group: "解谜",
       items: [
-        { name: "Rusty Lake（锈湖全系列）", iconKey: "rustylake", url: "" },
-        { name: "Gorogoa（画中世界）", iconKey: "gorogoa", url: "" },
-        { name: "Monument Valley（纪念碑谷）", iconKey: "mv", url: "" },
+        { name: "Rusty Lake", iconKey: "rustylake", url: "" },
+        { name: "Gorogoa", iconKey: "gorogoa", url: "" },
+        { name: "Monument Valley", iconKey: "mv", url: "" },
         { name: "Linelight", iconKey: "linelight", url: "" },
         { name: "Sizeable", iconKey: "sizeable", url: "" },
         { name: "ibb & obb", iconKey: "ibbobb", url: "" },
@@ -109,8 +109,8 @@ window.PROFILE_DATA = {
         { name: "Cytus", iconKey: "cytus", url: "" },
         { name: "Phigros", iconKey: "phigros", url: "" },
         { name: "Muse Dash", iconKey: "musedash", url: "" },
-        { name: "Project SEKAI (PJSK)", iconKey: "pjsk", url: "" },
-        { name: "maimai（舞萌 DX）", iconKey: "maimai", url: "" },
+        { name: "Project SEKAI", iconKey: "pjsk", url: "" },
+        { name: "舞萌 DX", iconKey: "maimai", url: "" },
         { name: "太鼓达人", iconKey: "taiko", url: "" },
       ],
     },
@@ -122,18 +122,24 @@ window.PROFILE_DATA = {
         { name: "森林", iconKey: "forest", url: "" },
         { name: "森林之子", iconKey: "sotf", url: "" },
         { name: "几何冲刺", iconKey: "gd", url: "" },
-        { name: "精灵与森林 / 精灵与萤火意志 (Ori)", iconKey: "ori", url: "" },
+        { name: "精灵与森林 · 精灵与萤火意志", iconKey: "ori", url: "" },
         { name: "幻兽帕鲁", iconKey: "palworld", url: "" },
         { name: "糖豆人", iconKey: "fallguys", url: "" },
       ],
     },
   ],
 
-  /* 碑 II 隐藏彩蛋 · Seasons 四季岛春季草皮暗格小乌龟 🐢 */
+  /* 碑 I & 碑 III 解锁后底部寄语 */
+  unlockNotes: {
+    akari: "如果你也是谜题的爱好者，欢迎交流！",
+    linelight: "如果有任何想聊的欢迎找我！任何内容都可以（游戏 / 旅游 / 音乐 / AI / 运动等等！），我们约饭 / 约 coffee chat / 线上都可以！如果你聊得开心我可以请你好吃的 or 好喝的！",
+  },
+
+  /* 碑 II 隐藏彩蛋 · Seasons 四季岛小乌龟 🐢 */
   turtleEasterEgg: {
     badge: "SECRET · 🐢",
-    title: "你在春季草皮暗格里找到了隐藏小乌龟！",
-    desc: "致敬 Sizeable Level 1-5 Seasons 春季草皮底下的隐藏小乌龟——彩蛋内容待后续设计。",
+    title: "你找到了隐藏的小乌龟",
+    desc: "这是 Sizeable Level 1-5: Seasons，是一个我非常喜欢的小游戏！",
   },
 
   /* 碑 III · Linelight 解锁：个人经历 & 公开 GitHub 仓库 */
