@@ -185,9 +185,9 @@
           <a class="btn btn-primary" href="${data.contact.githubUrl}" target="_blank" rel="noopener noreferrer">
             GitHub @${data.handle} ↗
           </a>
-          <a class="btn btn-ghost" href="${data.contact.wechatQrUrl}" target="_blank" rel="noopener noreferrer">
-            微信二维码 ↗
-          </a>
+          <button class="btn btn-ghost" id="openWechatQrBtn" type="button">
+            微信二维码
+          </button>
         </div>
       `;
     }
@@ -641,6 +641,27 @@
 
     document.getElementById("resetAllBtn")?.addEventListener("click", handleClearRecordsClick);
     document.getElementById("closeClearModal")?.addEventListener("click", closeClearModal);
+
+    // WeChat QR Popup Modal (opens cleanly in-page without leaving the site)
+    const qrModal = document.getElementById("wechatQrModal");
+    const qrImg = document.getElementById("wechatQrImg");
+    const closeQrModal = () => {
+      if (qrModal) qrModal.hidden = true;
+    };
+    document.getElementById("openWechatQrBtn")?.addEventListener("click", () => {
+      if (qrImg && !qrImg.getAttribute("src")) {
+        qrImg.setAttribute("src", data.contact.wechatQrUrl);
+      }
+      if (qrModal) qrModal.hidden = false;
+      window.ChimeAudio.tap(5);
+    });
+    document.getElementById("closeWechatQrModal")?.addEventListener("click", closeQrModal);
+    qrModal?.addEventListener("click", (e) => {
+      if (e.target === qrModal) closeQrModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && qrModal && !qrModal.hidden) closeQrModal();
+    });
 
     // Click-to-toggle Steam spoiler bars (works smoothly on both desktop hover & touchscreens)
     document.addEventListener("click", (e) => {

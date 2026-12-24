@@ -1505,6 +1505,30 @@ main {
   max-width: 410px;
 }
 
+.modal-card-qr {
+  max-width: 340px;
+  padding: 1.55rem 1.55rem 1.6rem;
+}
+
+.wechat-qr-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.wechat-qr-frame img {
+  width: 100%;
+  max-width: 248px;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+
 .clear-egg-option {
   display: flex;
   align-items: center;
