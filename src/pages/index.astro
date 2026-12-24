@@ -1,0 +1,126 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Topbar from "../components/Topbar.astro";
+import HeroSection from "../components/HeroSection.astro";
+import MonumentShell from "../components/MonumentShell.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Modals from "../components/Modals.astro";
+import { PROFILE_DATA } from "../data/profile";
+---
+
+<BaseLayout title={`${PROFILE_DATA.handle} · 碑谷花园`}>
+  <Topbar handle={PROFILE_DATA.handle} />
+
+  <main id="top">
+    <HeroSection subtitle={PROFILE_DATA.heroSubtitle} />
+
+    <!-- Monument I: Akari -> 3-col Puzzle Hunt & CTF Editorial Catalog -->
+    <MonumentShell id="monument-1" monumentKey="akari" number="01" compact>
+      <Fragment slot="toolbar-left">
+        <span class="metric-chip" id="akariProgress">0/19</span>
+        <span class="metric-chip chip-secret" id="akariSecretBadge" hidden>💡 隐藏数方 ✓</span>
+      </Fragment>
+
+      <div class="akari-stage-compact">
+        <div class="akari-canvas-shell" id="akariShell">
+          <canvas id="akariCanvas" width="248" height="248" aria-label="5乘5 Akari 纸笔谜题"></canvas>
+        </div>
+        <div class="akari-side-compact">
+          <p class="akari-rules-lead">
+            在空格中放<button class="akari-secret-bulb" id="akariSecretBulb" type="button" aria-label="灯泡图标">
+              <svg class="bulb-svg" viewBox="0 0 28 28" width="24" height="24" fill="none">
+                <g class="bulb-rays" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                  <line x1="14" y1="1.8" x2="14" y2="4.6" />
+                  <line x1="14" y1="23.4" x2="14" y2="26.2" />
+                  <line x1="1.8" y1="14" x2="4.6" y2="14" />
+                  <line x1="23.4" y1="14" x2="26.2" y2="14" />
+                  <line x1="5.4" y1="5.4" x2="7.4" y2="7.4" />
+                  <line x1="20.6" y1="20.6" x2="22.6" y2="22.6" />
+                  <line x1="22.6" y1="5.4" x2="20.6" y2="7.4" />
+                  <line x1="7.4" y1="20.6" x2="5.4" y2="22.6" />
+                </g>
+                <path
+                  class="bulb-glass"
+                  d="M14 6.8a5.4 5.4 0 0 0-3.2 9.75c.65.5 1.05 1.25 1.15 2.05h4.1c.1-.8.5-1.55 1.15-2.05A5.4 5.4 0 0 0 14 6.8Z"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+                <path
+                  class="bulb-crack"
+                  d="M11.6 10.2 L14.4 12.6 L12.4 14.5 L15.5 16.2"
+                  stroke="#f07264"
+                  stroke-width="1.35"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <line class="bulb-base" x1="12" y1="20.8" x2="16" y2="20.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <line class="bulb-base" x1="12.6" y1="22.8" x2="15.4" y2="22.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              <span class="bulb-smoke" aria-hidden="true"></span>
+            </button>，使所有非黑格都被照亮：
+          </p>
+          <ol class="akari-rules-list">
+            <li>灯照亮所在格，以及上下左右直线方向上直至黑格之前的所有格子。</li>
+            <li>任意两盏灯不能互相照亮。</li>
+            <li>黑格中的数字表示其上下左右相邻格中的灯数。</li>
+          </ol>
+          <p class="akari-tip-inline" id="akariTip" hidden></p>
+        </div>
+      </div>
+    </MonumentShell>
+
+    <!-- Monument II: 3D Sizeable Level 1-5 Seasons -> Open Editorial Game Rows -->
+    <MonumentShell id="monument-2" monumentKey="sizeable" number="02">
+      <Fragment slot="toolbar-left">
+        <span class="metric-chip" id="sizeablePillarCount">🏛️ 0/3</span>
+        <span class="metric-chip chip-turtle" id="sizeableTurtleBadge">🐢 0/1</span>
+      </Fragment>
+
+      <div class="sizeable-stage">
+        <div class="sizeable-3d-wrap" id="sizeable3DWrap">
+          <canvas id="sizeableCanvas" aria-label="Sizeable Level 1-5 Seasons 3D 可旋转微缩浮岛"></canvas>
+
+          <div class="sizeable-clue-bar" aria-label="三根光柱线索图标">
+            <span class="clue-badge" data-clue-pillar="p1" title="线索 1：秋日高地">🍁</span>
+            <span class="clue-badge" data-clue-pillar="p2" title="线索 2：雪人礼帽">🎩</span>
+            <span class="clue-badge" data-clue-pillar="p3" title="线索 3：树冠鸟巢">🪹</span>
+          </div>
+
+          <div class="orbit-overlay">
+            <button class="orbit-btn" id="orbitLeft" type="button" title="向左旋转视角">⟲</button>
+            <span class="orbit-hint">左键拖拽物件吸附 · 悬停滚轮缩放 · 右键/空白拖拽旋转</span>
+            <button class="orbit-btn" id="orbitRight" type="button" title="向右旋转视角">⟳</button>
+          </div>
+        </div>
+        <p class="sizeable-hint-line" id="sizeableHintLine" hidden></p>
+      </div>
+
+      <div class="turtle-secret-panel" slot="after" id="unlock-turtle" hidden></div>
+    </MonumentShell>
+
+    <!-- Monument III: Linelight -> Swiss Chronological Ledger & GitHub Project Index -->
+    <MonumentShell id="monument-3" monumentKey="linelight" number="03">
+      <Fragment slot="toolbar-left">
+        <span class="metric-hint" id="linelightFeedback">方向键 / WASD 或直接点击拖曳轨道</span>
+        <span class="metric-chip chip-emerald" id="linelightSecretBadge" hidden>◆ 0/1</span>
+      </Fragment>
+
+      <div class="linelight-stage">
+        <canvas id="linelightCanvas" width="760" height="320" tabindex="0" aria-label="Linelight 风格极简光轨解谜"></canvas>
+        <div class="linelight-dpad" aria-label="触屏方向控制">
+          <button class="dpad-btn" data-dir="up" type="button" aria-label="向上">↑</button>
+          <div class="dpad-row">
+            <button class="dpad-btn" data-dir="left" type="button" aria-label="向左">←</button>
+            <button class="dpad-btn" data-dir="down" type="button" aria-label="向下">↓</button>
+            <button class="dpad-btn" data-dir="right" type="button" aria-label="向右">→</button>
+          </div>
+        </div>
+      </div>
+    </MonumentShell>
+
+    <SiteFooter handle={PROFILE_DATA.handle} contact={PROFILE_DATA.contact} />
+  </main>
+
+  <Modals />
+</BaseLayout>

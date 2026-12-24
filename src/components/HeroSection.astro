@@ -1,0 +1,42 @@
+---
+interface Props {
+  subtitle: string;
+}
+const { subtitle } = Astro.props;
+---
+
+<section class="hero">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <h1 class="hero-title">
+        解开三座小碑，<br />认识一个爱解谜的人。
+      </h1>
+      <p class="hero-desc" id="heroSubtitle">{subtitle}</p>
+
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#monument-1">
+          <span>开始解谜</span>
+          <span aria-hidden="true">↓</span>
+        </a>
+        <button class="btn btn-ghost" id="quickUnlockBtn" type="button">
+          <span>全部解锁</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hero-stage-wrap">
+      <div class="mv-mode-tabs" id="mvModeTabs" hidden>
+        <button class="mv-tab is-active" id="mvTabMain" type="button">主章 · 碑谷登顶</button>
+        <button class="mv-tab mv-tab-secret" id="mvTabSecret" type="button">✦ 隐藏章 · 图腾与乌鸦</button>
+      </div>
+      <div class="hero-stage" id="heroSanctuary" aria-label="纪念碑谷可操作机关小游戏"></div>
+      <div class="stage-caption">
+        <span id="stageCaptionLeft">解开下方三座碑，逐一激活碑谷机关</span>
+        <div class="stage-caption-right">
+          <button class="mv-mini-reset" id="mvResetBtn" type="button" hidden>重置</button>
+          <span id="stageStatusLabel">机关 0 / 3</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
