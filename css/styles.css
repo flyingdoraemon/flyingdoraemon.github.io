@@ -74,6 +74,10 @@
   --shadow-lg: 0 28px 64px rgba(0, 0, 0, 0.48);
 }
 
+[hidden] {
+  display: none !important;
+}
+
 *,
 *::before,
 *::after {
@@ -189,22 +193,102 @@ a {
   gap: 0.5rem;
 }
 
+/* ---------- Fullscreen Light-Orb Flight Overlay ---------- */
+.orb-flight-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 95;
+}
+
 .progress-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.76rem;
+  gap: 0.44rem;
+  padding: 0.3rem 0.78rem;
   border-radius: 999px;
   background: var(--surface-solid);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
   font-family: "JetBrains Mono", monospace;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.25s, box-shadow 0.25s, transform 0.16s;
 }
 
-.pill-gem {
+.progress-pill:hover {
+  border-color: var(--accent-gold);
+  transform: translateY(-1px);
+}
+
+.progress-pill.all-lit {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-gold) 36%, transparent);
+}
+
+.progress-pill.is-activating::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  border: 2px solid var(--accent-gold);
+  animation: mvPillBurst 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+.mv-mini-gears {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+.mv-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  opacity: 0.45;
+  transition: color 0.35s, opacity 0.35s, filter 0.35s;
+}
+
+.mv-gear.is-lit {
   color: var(--accent-gold);
+  opacity: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent-gold) 65%, transparent));
+}
+
+.mv-gear.just-lit {
+  animation: mvGearSpin 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mv-secret-pip {
+  font-size: 0.68rem;
+  padding: 0.08rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(143, 92, 214, 0.16);
+  color: #a676eb;
+  font-weight: 700;
+}
+
+.mv-secret-pip.is-complete {
+  background: rgba(70, 155, 127, 0.22);
+  color: var(--accent-ok);
+}
+
+@keyframes mvPillBurst {
+  0%   { opacity: 0.95; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+
+@keyframes mvGearSpin {
+  0%   { transform: scale(0.85) rotate(0deg); }
+  45%  { transform: scale(1.38) rotate(110deg); }
+  100% { transform: scale(1) rotate(90deg); }
 }
 
 .icon-btn {
@@ -350,12 +434,52 @@ main {
   border: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+  transition: box-shadow 0.35s ease, border-color 0.35s ease;
 }
 
-.hero-stage svg {
+.hero-stage.mv-focus-ring {
+  animation: mvStageFocus 1.1s ease-out;
+}
+
+.hero-stage svg,
+.hero-stage canvas {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
+  user-select: none;
+}
+
+.mv-mode-tabs {
+  display: inline-flex;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.mv-tab {
+  padding: 0.24rem 0.72rem;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.mv-tab.is-active {
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold);
+}
+
+.mv-tab-secret.is-active {
+  background: rgba(70, 155, 127, 0.22);
+  color: var(--accent-ok);
 }
 
 .stage-caption {
@@ -363,9 +487,38 @@ main {
   max-width: 460px;
   display: flex;
   justify-content: space-between;
-  font-size: 0.76rem;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
   color: var(--ink-muted);
   padding: 0.55rem 0.35rem 0;
+}
+
+.stage-caption-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.mv-mini-reset {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  border-radius: 6px;
+  padding: 0.1rem 0.44rem;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.mv-mini-reset:hover {
+  border-color: var(--accent-gold);
+  color: var(--ink);
+}
+
+@keyframes mvStageFocus {
+  0%   { box-shadow: 0 0 0 0 rgba(235, 176, 94, 0.65), var(--shadow-lg); border-color: var(--accent-gold); }
+  100% { box-shadow: 0 0 0 14px rgba(235, 176, 94, 0), var(--shadow-lg); border-color: var(--border); }
 }
 
 /* ---------- Monument Sections ---------- */
@@ -462,6 +615,17 @@ main {
   border-radius: 999px;
   background: var(--accent-gold-soft);
   color: var(--ink);
+  transition: background 0.2s, color 0.2s;
+}
+
+.metric-chip.is-warn {
+  background: rgba(226, 86, 76, 0.2);
+  color: #e45e52;
+}
+
+.chip-secret {
+  background: rgba(143, 92, 214, 0.16);
+  color: #a676eb;
 }
 
 .chip-turtle {
@@ -542,6 +706,114 @@ main {
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--ink);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.08rem;
+}
+
+/* Secret Interactive Inline Dim Bulb Icon in Akari Rules */
+.akari-secret-bulb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 2px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: color 0.25s, transform 0.2s, filter 0.25s;
+}
+
+.akari-secret-bulb .bulb-rays {
+  opacity: 0;
+  transform-origin: 14px 14px;
+  transition: opacity 0.25s;
+}
+
+.akari-secret-bulb .bulb-glass {
+  fill: color-mix(in srgb, var(--ink-muted) 14%, transparent);
+  transition: fill 0.25s;
+}
+
+.akari-secret-bulb .bulb-crack {
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+
+.akari-secret-bulb:hover:not(.is-broken) {
+  color: var(--accent-gold);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent-gold) 70%, transparent));
+}
+
+.akari-secret-bulb:hover:not(.is-broken) .bulb-glass {
+  fill: rgba(255, 224, 130, 0.45);
+}
+
+.akari-secret-bulb:hover:not(.is-broken) .bulb-rays {
+  opacity: 0.95;
+  animation: bulbRaySpin 4.2s linear infinite;
+}
+
+.akari-secret-bulb[data-wear="3"] .bulb-crack,
+.akari-secret-bulb[data-wear="4"] .bulb-crack {
+  opacity: 0.65;
+}
+
+.akari-secret-bulb.is-sparking:not(.is-broken) {
+  animation: bulbJitter 0.24s ease-out;
+}
+
+.akari-secret-bulb.is-broken {
+  color: var(--ink-muted);
+  opacity: 0.72;
+  transform: rotate(-16deg);
+}
+
+.akari-secret-bulb.is-broken .bulb-glass {
+  fill: rgba(65, 68, 78, 0.28);
+}
+
+.akari-secret-bulb.is-broken .bulb-crack {
+  opacity: 1;
+}
+
+.akari-secret-bulb.is-broken .bulb-smoke {
+  position: absolute;
+  top: -6px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(150, 155, 168, 0.55);
+  filter: blur(1.4px);
+  animation: smokeRise 1.6s ease-out infinite;
+}
+
+.akari-secret-bulb.is-repaired-star {
+  color: var(--accent-ok);
+}
+
+@keyframes bulbRaySpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes bulbJitter {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  30%      { transform: scale(1.24) rotate(-10deg); }
+  65%      { transform: scale(1.16) rotate(10deg); }
+}
+
+@keyframes smokeRise {
+  0%   { opacity: 0.75; transform: translate(0, 0) scale(0.7); }
+  100% { opacity: 0; transform: translate(4px, -14px) scale(1.8); }
 }
 
 .akari-rules-list {
@@ -614,8 +886,50 @@ main {
   cursor: ns-resize;
 }
 
+#sizeableCanvas.hover-draggable {
+  cursor: grab;
+}
+
 #sizeableCanvas.hover-pickable {
   cursor: pointer;
+}
+
+/* Authentic Sizeable Top-Left 3 Monolith Clue Icons */
+.sizeable-clue-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  gap: 0.36rem;
+  padding: 0.24rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(16, 20, 34, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.clue-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 0.52;
+  filter: grayscale(0.5);
+  transition: all 0.35s ease;
+}
+
+.clue-badge.is-found {
+  opacity: 1;
+  filter: none;
+  background: rgba(255, 224, 134, 0.32);
+  box-shadow: 0 0 10px rgba(255, 214, 110, 0.55);
+  transform: scale(1.08);
 }
 
 .sizeable-hover-pill {
@@ -1064,28 +1378,139 @@ main {
   text-decoration: underline;
 }
 
-/* ---------- Toast ---------- */
-.toast {
+/* ---------- Broken-Bulb Compensation Modal (Shikaku) ---------- */
+.modal-backdrop {
   position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%) translateY(20px);
-  background: #202330;
-  color: #f8f2e9;
-  padding: 0.58rem 1.1rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 500;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s, transform 0.25s;
-  z-index: 80;
+  inset: 0;
+  z-index: 90;
+  background: rgba(12, 14, 22, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.2rem;
+  animation: fadeModal 0.22s ease;
 }
 
-.toast.show {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 472px;
+  border-radius: 22px;
+  padding: 1.65rem 1.75rem 1.55rem;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: revealUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  font-size: 0.84rem;
+}
+
+.modal-close:hover {
+  border-color: var(--accent-gold);
+  color: var(--ink);
+}
+
+.broken-bulb-art {
+  display: inline-flex;
+  margin-bottom: 0.45rem;
+}
+
+.modal-title {
+  margin: 0 0 0.5rem;
+  font-family: "Noto Serif SC", Georgia, serif;
+  font-size: 1.22rem;
+}
+
+.modal-desc {
+  margin: 0 0 1.25rem;
+  font-size: 0.87rem;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.modal-actions .btn {
+  justify-content: center;
+}
+
+#shikakuView {
+  text-align: left;
+}
+
+.shikaku-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-right: 1.9rem;
+  margin-bottom: 0.55rem;
+}
+
+.shikaku-head .toolbar-right {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.shikaku-rules {
+  margin: 0 0 0.85rem;
+  padding-left: 1.15rem;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.shikaku-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0.65rem;
+}
+
+#shikakuCanvas {
+  width: 296px;
+  height: 296px;
+  border-radius: 12px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  box-shadow: var(--shadow-sm);
+}
+
+.shikaku-status {
+  margin: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+@keyframes fadeModal {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
 
 .sz-clickable {

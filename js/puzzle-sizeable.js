@@ -1,24 +1,41 @@
 /**
- * 碑 II · 1:1 复刻原版 Sizeable Level 1-5：Seasons（四季岛）
+ * 碑 II · 完整 1:1 复刻原版《Sizeable》Level 1-5：Seasons（四季岛）
  *
- * 极度直观的三物件四季机关（光标悬停滚轮直接缩放 + 360° 旋转视角）：
- *  - ☀️ 太阳：S=冬❄️ / M=春🌸 / L=秋🍁（滚轮一滚，全岛地表、树叶、池塘冰面与飘落粒子即时变季！）
- *    1. 调至【秋 L】：角落阶梯石柱降下 → 露出【光柱 #1】
- *    2. 调至【冬 S】→ 滚轮放大雪球至 L 堆成戴礼帽的大雪人 → 再调至【秋 L】雪人融化留下黑色礼帽 → 点击礼帽掉出【光柱 #2】
- *    3. 滚轮放大角落【大树】至 L → 调至【春 M】招来蓝色小鸟筑巢 → 调至【冬 S】树叶落光，点击鸟巢中的【光柱 #3】
- *    4. 🐢 隐藏小乌龟（原版位置：春季草皮暗格）：太阳处于【春 M】时旋转到岛屿侧背面，草皮暗格敞开露出绿色小乌龟（点击消失）！
+ * 完整还原原版核心交互（拖拽移动 + 磁性吸附 + 悬停滚轮缩放 + 360° 视角旋转）：
+ *  - 左键拖拽可移动物件（中号雪球 / 雪人头 / 融化后的黑色礼帽 / 3 根神庙光柱）→ 靠近目标槽位出现半透明吸附虚影，松手磁力吸附！
+ *  - 光标悬停在可缩放物件（太阳 / 角落大树 / 3 颗雪球）直接滚动滚轮 → S / M / L 三档弹性缩放！
+ *  - 右键拖拽（或左键拖拽空白/地面）→ 360° 自由旋转微缩浮岛！
+ *
+ * 完整原版 Level 1-5 四季机关逻辑（零多余/不明所以物件）：
+ *  1. 【光柱 #1 · 秋日石角】：滚轮放大太阳至【秋 L】→ 前右角季节石块自动降下 → 露出光柱 #1 → 拖回祭坛方框吸附。
+ *  2. 【光柱 #2 · 冬雪堆人 & 秋日融化】：
+ *     - 太阳缩至【冬 S】，雪地上出现 3 颗独立雪球：带双黑扣底座雪球（放大至 L）+ 带树枝手臂的中雪球（拖放吸附到底座并调为 M）+ 带胡萝卜鼻子的雪人头（拖放吸附到中层并调为 S）！
+ *     - 按 L / M / S 叠好后，黑色礼帽「啵」一声落在雪人头顶！
+ *     - 将太阳切回【秋 L】→ 雪人融化成蓝绿水洼，留下可拖拽的黑色礼帽 → 拖开/掀开礼帽掉出光柱 #2 → 拖回祭坛方框吸附！
+ *  3. 【光柱 #3 · 春鸟筑巢 & 冬树落叶】：
+ *     - 将角落大树放大至【L】，太阳调至【春 M】→ 旁边木桩上的蓝色小鸟腾空飞入树冠筑巢！
+ *     - 再将太阳切回【冬 S】→ 树叶落尽，鸟巢与光柱 #3 清晰可见 → 拖回祭坛方框吸附！
+ *  4. 【隐藏彩蛋 · 春季小乌龟 🐢】：太阳处于【春 M】时，旋转到岛屿背面，春季草皮暗格敞开露出绿色小乌龟（点击旋转消失解锁彩蛋）！
  */
 window.SizeablePuzzle = (function () {
   const T = window.THREE;
 
   const SCALES = {
-    sun:     [0.54, 0.90, 1.32], // 0=Winter, 1=Spring, 2=Autumn
-    tree:    [0.48, 0.85, 1.26],
-    snowman: [0.58, 0.92, 1.24],
+    sun:      [0.54, 0.90, 1.32], // 0=Winter, 1=Spring, 2=Autumn
+    tree:     [0.46, 0.84, 1.26],
+    baseSnow: [0.56, 0.86, 1.18],
+    midSnow:  [0.56, 0.86, 1.18],
+    topSnow:  [0.56, 0.86, 1.18],
   };
 
   const SEASON_NAMES = ["winter", "spring", "autumn"];
   const SEASON_LABELS = ["❄️ 冬", "🌸 春", "🍁 秋"];
+  const SIZE_LABELS = ["S", "M", "L"];
+
+  const BASE_SNOW_POS = new T.Vector3(0.15, 0, 1.15);
+  const MID_HOME_POS  = new T.Vector3(-1.42, 0, 1.38);
+  const TOP_HOME_POS  = new T.Vector3(-1.55, 0, -0.18);
+  const PERCH_POS     = new T.Vector3(2.48, 0.86, -0.22);
 
   let canvas = null;
   let renderer = null;
@@ -28,65 +45,75 @@ window.SizeablePuzzle = (function () {
   let lastTs = 0;
 
   // 360° Damped Orbit Camera
-  let targetAzimuth = 0.68;
-  let azimuth = 0.68;
-  let targetPolar = 0.96;
-  let polar = 0.96;
-  const CAM_RADIUS = 15.8;
+  let targetAzimuth = 0.66;
+  let azimuth = 0.66;
+  let targetPolar = 0.95;
+  let polar = 0.95;
+  const CAM_RADIUS = 16.0;
 
-  // Puzzle state (starts in Spring so the very first scroll on Sun switches to Winter or Autumn!)
-  let sizes = { sun: 1, tree: 0, snowman: 0 };
-  let hoveredObj = null;
-  let hoveredPick = null;
+  // Puzzle State (Starts in Spring so scrolling Sun immediately switches to Winter or Autumn!)
+  let sizes = { sun: 1, tree: 0, baseSnow: 0, midSnow: 0, topSnow: 2 };
+  let midSnapped = false;
+  let topSnapped = false;
   let snowmanBuilt = false;
   let hatReady = false;
-  let hatOpened = false;
+  let hatMoved = false;
   let nestBuilt = false;
-  let pillarsFound = { p1: false, p2: false, p3: false };
+  let birdFlyT = 0;
+
+  let pillarsPlaced = { p1: false, p2: false, p3: false };
+  let socketOwner = [null, null, null]; // which pillar id occupies socket 0, 1, 2
   let turtleFound = false;
   let turtleVanishT = 0;
   let solved = false;
   let onSolveCb = null;
   let onTurtleCb = null;
 
-  // 3D refs
+  // Interaction state
+  let hoveredHit = null;
+  let draggingItem = null; // { kind: "snow"|"hat"|"pillar", id, mesh, dragPlane, snapPreview }
+  let isOrbiting = false;
+  let orbitMoved = 0;
+  let prevX = 0;
+  let prevY = 0;
+
+  // 3D Scene References
   const objGroups = {};
   const pillarObjs = {};
   const seasonGroundMats = [];
-  let pondMat = null;
   let sunMat = null;
   let treeCanopyGroup = null;
   let treeCanopyMats = [];
   let birdGroup = null;
   let nestGroup = null;
-  let cornerBlock = null;
+  let autumnBlock = null;
+  let springBlock = null;
+  let winterBlock = null;
   let turfDoor = null;
-  let snowmanMid = null;
-  let snowmanTop = null;
   let snowmanHatOnHead = null;
   let puddleMesh = null;
   let droppedHat = null;
   let hoverRing = null;
+  let snapGhostPillar = null;
+  let snapGhostSnow = null;
+  let dragShadowMesh = null;
   let turtleGroup = null;
   let altarBeacon = null;
   let altarLight = null;
   let keyLight = null;
   const socketPads = [];
+  const socketWorldPos = [];
   const particles = [];
   const weatherFlakes = [];
 
   const raycaster = new T.Raycaster();
   const pointer = new T.Vector2();
-  let isDragging = false;
-  let dragMoved = 0;
-  let prevX = 0;
-  let prevY = 0;
+  const tmpVec = new T.Vector3();
 
-  // Color targets per season (Winter / Spring / Autumn)
-  const C_GROUND = [new T.Color(0xeef6fc), new T.Color(0x7ec27b), new T.Color(0xd9904c)];
+  // Seasonal Palettes (Winter / Spring / Autumn)
+  const C_GROUND = [new T.Color(0xeef6fc), new T.Color(0x82c47c), new T.Color(0xd9904c)];
   const C_CANOPY = [new T.Color(0xdceaf5), new T.Color(0x5eb36e), new T.Color(0xe0753d)];
-  const C_POND   = [new T.Color(0xc5e4f5), new T.Color(0x47bcd0), new T.Color(0x4f9fb5)];
-  const C_SUN    = [new T.Color(0xdbefff), new T.Color(0xffe178), new T.Color(0xff9f45)];
+  const C_SUN    = [new T.Color(0xdbefff), new T.Color(0xffe178), new T.Color(0xff9d42)];
   const C_FLAKE  = [0xffffff, 0xffc6da, 0xe86b35];
 
   function flatMat(color, opts = {}) {
@@ -99,11 +126,11 @@ window.SizeablePuzzle = (function () {
     });
   }
 
-  const seasonIdx = () => sizes.sun; // 0=Winter, 1=Spring, 2=Autumn
+  const seasonIdx = () => sizes.sun;
   const isWinter = () => sizes.sun === 0;
   const isSpring = () => sizes.sun === 1;
   const isAutumn = () => sizes.sun === 2;
-  const pillarCount = () => Object.values(pillarsFound).filter(Boolean).length;
+  const placedCount = () => Object.values(pillarsPlaced).filter(Boolean).length;
 
   function syncSeasonBackdrop() {
     const wrap = document.getElementById("sizeable3DWrap");
@@ -127,7 +154,7 @@ window.SizeablePuzzle = (function () {
     const g = new T.Group();
     const shell = new T.Mesh(
       new T.DodecahedronGeometry(0.24, 0),
-      flatMat(0x3ba368, { emissive: 0x1d5235, emissiveIntensity: 0.22 })
+      flatMat(0x3ba368, { emissive: 0x1d5235, emissiveIntensity: 0.24 })
     );
     shell.scale.set(1.1, 0.72, 1.24);
     shell.position.y = 0.14;
@@ -142,7 +169,8 @@ window.SizeablePuzzle = (function () {
     const eyeMat = new T.MeshBasicMaterial({ color: 0x121a16 });
     const eyeL = new T.Mesh(new T.SphereGeometry(0.022, 6, 6), eyeMat);
     eyeL.position.set(0.05, 0.18, 0.38);
-    const eyeR = eyeL.clone(); eyeR.position.x = -0.05;
+    const eyeR = eyeL.clone();
+    eyeR.position.x = -0.05;
     g.add(eyeL, eyeR);
 
     for (const [fx, fz] of [[-0.18, 0.14], [0.18, 0.14], [-0.16, -0.15], [0.16, -0.15]]) {
@@ -150,7 +178,7 @@ window.SizeablePuzzle = (function () {
       foot.position.set(fx, 0.04, fz);
       g.add(foot);
     }
-    const hit = new T.Mesh(new T.SphereGeometry(0.42, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    const hit = new T.Mesh(new T.SphereGeometry(0.46, 8, 8), new T.MeshBasicMaterial({ visible: false }));
     hit.position.y = 0.15;
     g.add(hit);
     g.traverse((ch) => { ch.userData.pickType = "turtle"; });
@@ -161,9 +189,11 @@ window.SizeablePuzzle = (function () {
     const h = new T.Group();
     const hatMat = flatMat(0x282b34);
     const brim = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 0.06, 10), hatMat);
-    brim.position.y = 0.03; brim.castShadow = true;
+    brim.position.y = 0.03;
+    brim.castShadow = true;
     const crown = new T.Mesh(new T.CylinderGeometry(0.2, 0.22, 0.34, 10), hatMat);
-    crown.position.y = 0.22; crown.castShadow = true;
+    crown.position.y = 0.22;
+    crown.castShadow = true;
     const ribbon = new T.Mesh(new T.CylinderGeometry(0.222, 0.226, 0.08, 10), flatMat(0xd94e45));
     ribbon.position.y = 0.11;
     h.add(brim, crown, ribbon);
@@ -175,7 +205,7 @@ window.SizeablePuzzle = (function () {
     camera = new T.PerspectiveCamera(29, 16 / 10, 0.1, 120);
     updateCamera(1);
 
-    const hemi = new T.HemisphereLight(0xfff9f0, 0x678399, 1.15);
+    const hemi = new T.HemisphereLight(0xfff9f0, 0x678399, 1.18);
     scene.add(hemi);
 
     keyLight = new T.DirectionalLight(0xfff4df, 1.38);
@@ -195,9 +225,9 @@ window.SizeablePuzzle = (function () {
     rim.position.set(-8, 6, -9);
     scene.add(rim);
 
-    // Seasonal Falling Weather Particles (Snowflakes / Blossoms / Maple Leaves!)
+    // Falling seasonal weather particles (Snowflakes / Blossoms / Maple Leaves)
     const flakeGeo = new T.BoxGeometry(0.11, 0.025, 0.09);
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 34; i++) {
       const fm = new T.Mesh(
         flakeGeo,
         new T.MeshBasicMaterial({ color: C_FLAKE[1], transparent: true, opacity: 0.85 })
@@ -206,13 +236,13 @@ window.SizeablePuzzle = (function () {
       scene.add(fm);
       weatherFlakes.push({
         mesh: fm,
-        vy: 0.36 + Math.random() * 0.28,
+        vy: 0.36 + Math.random() * 0.26,
         phase: Math.random() * Math.PI * 2,
         sway: 0.6 + Math.random() * 0.6,
       });
     }
 
-    // ---------- Floating Seasons Island ----------
+    // ---------- Clean Purposeful Seasons Floating Island (Zero Filler Props!) ----------
     const island = new T.Group();
     scene.add(island);
 
@@ -226,125 +256,117 @@ window.SizeablePuzzle = (function () {
     underTip.rotation.x = Math.PI;
     island.add(underTip);
 
-    // Warm Earth Middle Layer
-    const soilSlab = new T.Mesh(new T.BoxGeometry(5.65, 0.62, 5.65), flatMat(0x8e6b52));
+    const soilSlab = new T.Mesh(new T.BoxGeometry(5.7, 0.62, 5.7), flatMat(0x8e6b52));
     soilSlab.position.set(0, -0.58, 0);
     soilSlab.receiveShadow = true;
     soilSlab.castShadow = true;
     island.add(soilSlab);
 
-    // Seasonal Top Meadow Turf (color transitions smoothly Winter/Spring/Autumn!)
-    const gMat1 = flatMat(0x7ec27b);
+    // Main Seasonal Ground
+    const gMat1 = flatMat(0x82c47c);
     seasonGroundMats.push(gMat1);
-    const mainMeadow = new T.Mesh(new T.BoxGeometry(5.75, 0.28, 5.75), gMat1);
+    const mainMeadow = new T.Mesh(new T.BoxGeometry(5.8, 0.28, 5.8), gMat1);
     mainMeadow.position.set(0, -0.14, 0);
     mainMeadow.receiveShadow = true;
     mainMeadow.castShadow = true;
     island.add(mainMeadow);
 
-    // Raised Stone Garden Terrace (Back-Left for Altar & Cozy Cabin)
-    const gMat2 = flatMat(0x7ec27b);
-    seasonGroundMats.push(gMat2);
-    const backTerrace = new T.Mesh(new T.BoxGeometry(3.2, 0.48, 2.4), gMat2);
-    backTerrace.position.set(-1.1, 0.24, -1.55);
-    backTerrace.receiveShadow = true;
-    backTerrace.castShadow = true;
-    island.add(backTerrace);
-
-    // Cozy Miniature Seasonal Cabin on Back-Left
-    const cabin = new T.Group();
-    cabin.position.set(-2.0, 0.48, -1.85);
-    const cWalls = new T.Mesh(new T.BoxGeometry(1.05, 0.78, 0.92), flatMat(0xf5e9d7));
-    cWalls.position.y = 0.39; cWalls.castShadow = true;
-    const cRoof = new T.Mesh(new T.ConeGeometry(0.88, 0.56, 4), flatMat(0xc46354));
-    cRoof.rotation.y = Math.PI / 4; cRoof.position.y = 1.04; cRoof.castShadow = true;
-    const cWin = new T.Mesh(new T.BoxGeometry(0.26, 0.26, 0.04), new T.MeshBasicMaterial({ color: 0xffe49c }));
-    cWin.position.set(0, 0.42, 0.46);
-    cabin.add(cWalls, cRoof, cWin);
-    island.add(cabin);
-
-    // Small Garden Pond (freezes into pale ice in Winter!)
-    pondMat = new T.MeshStandardMaterial({
-      color: 0x47bcd0,
-      roughness: 0.16,
-      metalness: 0.08,
-      flatShading: true,
-    });
-    const pondRim = new T.Mesh(new T.CylinderGeometry(0.92, 0.98, 0.08, 10), flatMat(0xc4b59e));
-    pondRim.position.set(-1.45, 0.01, 1.35);
-    const pondMesh = new T.Mesh(new T.CylinderGeometry(0.8, 0.8, 0.09, 10), pondMat);
-    pondMesh.position.set(-1.45, 0.02, 1.35);
-    island.add(pondRim, pondMesh);
-
-    // ---------- Altar + 3 Square Pillar Sockets ----------
-    const altar = new T.Group();
-    altar.position.set(-0.4, 0.52, -1.78);
-    island.add(altar);
-
-    const altarDeck = new T.Mesh(new T.BoxGeometry(2.05, 0.14, 0.86), flatMat(0xe8dfd0));
-    altarDeck.receiveShadow = true; altarDeck.castShadow = true;
-    altar.add(altarDeck);
+    // ---------- Back-Left Altar Terrace + 3 Square Monolith Snap Outlines ----------
+    const altarTerrace = new T.Mesh(new T.BoxGeometry(2.9, 0.44, 1.55), flatMat(0xe5d9c6));
+    altarTerrace.position.set(-1.12, 0.22, -1.78);
+    altarTerrace.receiveShadow = true;
+    altarTerrace.castShadow = true;
+    island.add(altarTerrace);
 
     altarBeacon = new T.Mesh(
-      new T.OctahedronGeometry(0.2, 0),
-      new T.MeshStandardMaterial({ color: 0xffe492, emissive: 0xdf9e42, emissiveIntensity: 0.18, flatShading: true })
+      new T.OctahedronGeometry(0.19, 0),
+      new T.MeshStandardMaterial({ color: 0xffe492, emissive: 0xdf9e42, emissiveIntensity: 0.2, flatShading: true })
     );
-    altarBeacon.position.set(0, 0.86, -0.35);
-    altar.add(altarBeacon);
+    altarBeacon.position.set(-1.12, 1.24, -2.28);
+    island.add(altarBeacon);
 
-    altarLight = new T.PointLight(0xffda7b, 0, 6);
-    altarLight.position.set(-0.4, 1.4, -2.0);
+    altarLight = new T.PointLight(0xffda7b, 0, 6.5);
+    altarLight.position.set(-1.12, 1.55, -2.0);
     island.add(altarLight);
 
-    const socketWorldPos = [];
     for (let i = 0; i < 3; i++) {
-      const sx = -0.6 + i * 0.6;
-      const pad = new T.Mesh(
-        new T.BoxGeometry(0.4, 0.05, 0.4),
-        flatMat(0xd1c2ad, { emissive: 0xdf9e42, emissiveIntensity: 0.08 })
+      const sx = -1.9 + i * 0.78;
+      const sz = -1.74;
+      // Recessed square socket border (classic Sizeable square outline!)
+      const frame = new T.Mesh(
+        new T.BoxGeometry(0.56, 0.05, 0.56),
+        flatMat(0xcbbca5, { emissive: 0xdf9e42, emissiveIntensity: 0.1 })
       );
-      pad.position.set(sx, 0.09, 0.06);
-      pad.receiveShadow = true;
-      altar.add(pad);
-      socketPads.push(pad);
-      socketWorldPos.push(new T.Vector3(-0.4 + sx, 0.96, -1.72));
+      frame.position.set(sx, 0.46, sz);
+      frame.receiveShadow = true;
+      island.add(frame);
+
+      const inner = new T.Mesh(
+        new T.BoxGeometry(0.42, 0.06, 0.42),
+        flatMat(0x7d746a, { emissive: 0xdf9e42, emissiveIntensity: 0.05 })
+      );
+      inner.position.set(sx, 0.465, sz);
+      island.add(inner);
+
+      socketPads.push({ frame, inner });
+      socketWorldPos.push(new T.Vector3(sx, 0.86, sz));
     }
 
-    // ---------- Corner Lowering Block (Autumn Sun=L lowers it -> Pillar #1!) ----------
-    const cornerBase = new T.Mesh(new T.BoxGeometry(1.15, 0.12, 1.15), flatMat(0xc9b9a3));
-    cornerBase.position.set(2.02, 0.04, 1.98);
-    island.add(cornerBase);
+    // ---------- Front-Right Seasonal Corner Blocks (3 seasonal elevator blocks — Autumn lowers for Pillar #1!) ----------
+    const cornerAlcove = new T.Mesh(new T.BoxGeometry(1.18, 0.12, 1.18), flatMat(0xb8a790));
+    cornerAlcove.position.set(2.05, 0.04, 2.02);
+    island.add(cornerAlcove);
 
-    cornerBlock = new T.Mesh(new T.BoxGeometry(1.22, 1.05, 1.22), flatMat(0xb8aea2));
-    cornerBlock.position.set(2.02, 0.56, 1.98);
-    cornerBlock.castShadow = true;
-    cornerBlock.receiveShadow = true;
-    island.add(cornerBlock);
+    // Autumn Maple Stone Block (lowers when Sun = Autumn L -> reveals Pillar #1!)
+    autumnBlock = new T.Mesh(new T.BoxGeometry(1.18, 1.02, 1.18), flatMat(0xd6834b));
+    autumnBlock.position.set(2.05, 0.54, 2.02);
+    autumnBlock.castShadow = true;
+    autumnBlock.receiveShadow = true;
+    island.add(autumnBlock);
 
-    // ---------- Spring Turf Secret Nook on Back Side (Spring Sun=M opens -> Hidden Turtle 🐢!) ----------
-    const nookFloor = new T.Mesh(new T.BoxGeometry(1.15, 0.16, 0.95), flatMat(0x5b6a5d));
-    nookFloor.position.set(0.35, -0.52, -3.12);
+    // Decorative Companion Seasonal Blocks (Spring green & Winter icy) visibly step with the Sun!
+    springBlock = new T.Mesh(new T.BoxGeometry(0.54, 0.72, 0.54), flatMat(0x6fb874));
+    springBlock.position.set(1.12, 0.36, 2.34);
+    springBlock.castShadow = true;
+    island.add(springBlock);
+
+    winterBlock = new T.Mesh(new T.BoxGeometry(0.54, 0.72, 0.54), flatMat(0xbcdcf0));
+    winterBlock.position.set(2.38, 0.36, 1.08);
+    winterBlock.castShadow = true;
+    island.add(winterBlock);
+
+    // ---------- Center-Front Snowman Stone Clearing (Visual cue for building Snowman!) ----------
+    const snowRing = new T.Mesh(
+      new T.RingGeometry(0.56, 0.72, 20),
+      new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: T.DoubleSide })
+    );
+    snowRing.rotation.x = -Math.PI / 2;
+    snowRing.position.set(BASE_SNOW_POS.x, 0.02, BASE_SNOW_POS.z);
+    island.add(snowRing);
+
+    // ---------- Back-Side Spring Secret Chamber (Spring Sun=M opens -> Hidden Turtle 🐢!) ----------
+    const nookFloor = new T.Mesh(new T.BoxGeometry(1.18, 0.16, 0.96), flatMat(0x5b6a5d));
+    nookFloor.position.set(0.45, -0.52, -3.14);
     island.add(nookFloor);
 
     turtleGroup = buildTurtleMesh();
-    turtleGroup.position.set(0.35, -0.42, -3.12);
+    turtleGroup.position.set(0.45, -0.42, -3.14);
     turtleGroup.rotation.y = Math.PI;
     island.add(turtleGroup);
 
-    const doorMat = flatMat(0x7ec27b);
+    const doorMat = flatMat(0x82c47c);
     seasonGroundMats.push(doorMat);
-    turfDoor = new T.Mesh(new T.BoxGeometry(1.24, 0.72, 1.02), doorMat);
-    turfDoor.position.set(0.35, -0.18, -3.12);
+    turfDoor = new T.Mesh(new T.BoxGeometry(1.26, 0.74, 1.04), doorMat);
+    turfDoor.position.set(0.45, -0.18, -3.14);
     turfDoor.castShadow = true;
     island.add(turfDoor);
 
-    // ---------- Object 1: ☀️ SEASON SUN (S=Winter / M=Spring / L=Autumn) ----------
+    // ---------- Resizable Object 1: ☀️ SEASON SUN (S=Winter / M=Spring / L=Autumn) ----------
     const sunGroup = new T.Group();
     const sunVisual = new T.Group();
     sunMat = flatMat(0xffe178, { emissive: 0xe8a838, emissiveIntensity: 0.45, roughness: 0.5 });
     const sunCore = new T.Mesh(new T.IcosahedronGeometry(0.68, 1), sunMat);
     sunVisual.add(sunCore);
-    // Crisp low-poly sun rays ring
     for (let i = 0; i < 8; i++) {
       const ang = (Math.PI * 2 * i) / 8;
       const ray = new T.Mesh(new T.ConeGeometry(0.11, 0.34, 4), sunMat);
@@ -352,25 +374,34 @@ window.SizeablePuzzle = (function () {
       ray.rotation.z = ang - Math.PI / 2;
       sunVisual.add(ray);
     }
-    sunGroup.position.set(3.05, 3.15, -1.65);
+    sunGroup.position.set(3.05, 3.18, -1.65);
     sunGroup.add(sunVisual);
-    tagInteractive(sunGroup, "sun");
+    tagInteractive(sunGroup, "object", "sun", false);
     scene.add(sunGroup);
     registerObj("sun", sunGroup, sunVisual, SCALES.sun[sizes.sun]);
 
-    // ---------- Object 2: 🌳 CORNER TREE + SPRING BLUE BIRD & NEST (Pillar #3 in Winter!) ----------
+    // ---------- Resizable Object 2: 🌳 CORNER TREE + BIRD PERCH POST + NEST ----------
+    const perchPost = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 0.82, 6), flatMat(0x8a6448));
+    perchPost.position.set(PERCH_POS.x, 0.41, PERCH_POS.z);
+    perchPost.castShadow = true;
+    const perchTop = new T.Mesh(new T.BoxGeometry(0.32, 0.08, 0.32), flatMat(0xa57c59));
+    perchTop.position.set(PERCH_POS.x, 0.84, PERCH_POS.z);
+    island.add(perchPost, perchTop);
+
     const treeGroup = new T.Group();
     const treeVisual = new T.Group();
     const trunkMat = flatMat(0x78523d);
     const trunk = new T.Mesh(new T.CylinderGeometry(0.16, 0.26, 1.55, 6), trunkMat);
-    trunk.position.y = 0.77; trunk.castShadow = true;
-    const b1 = new T.Mesh(new T.CylinderGeometry(0.07, 0.12, 0.78, 5), trunkMat);
-    b1.position.set(0.32, 1.38, 0.1); b1.rotation.z = -0.62;
+    trunk.position.y = 0.77;
+    trunk.castShadow = true;
+    const b1 = new T.Mesh(new T.CylinderGeometry(0.07, 0.12, 0.8, 5), trunkMat);
+    b1.position.set(0.32, 1.38, 0.1);
+    b1.rotation.z = -0.62;
     const b2 = new T.Mesh(new T.CylinderGeometry(0.07, 0.11, 0.74, 5), trunkMat);
-    b2.position.set(-0.32, 1.32, -0.1); b2.rotation.z = 0.65;
+    b2.position.set(-0.32, 1.32, -0.1);
+    b2.rotation.z = 0.65;
     treeVisual.add(trunk, b1, b2);
 
-    // Seasonal foliage canopy (hidden in Winter so Nest + Pillar #3 clearly show!)
     treeCanopyGroup = new T.Group();
     const cMat1 = flatMat(0x5eb36e);
     const cMat2 = flatMat(0x74c67f);
@@ -383,128 +414,181 @@ window.SizeablePuzzle = (function () {
       [-0.14, 1.74, 0.44, 0.5, cMat1],
     ]) {
       const puff = new T.Mesh(new T.IcosahedronGeometry(cr, 1), m);
-      puff.position.set(cx, cy, cz); puff.castShadow = true;
+      puff.position.set(cx, cy, cz);
+      puff.castShadow = true;
       treeCanopyGroup.add(puff);
     }
     treeVisual.add(treeCanopyGroup);
 
-    // Bird Nest nestled cleanly in branch fork (appears when Tree=L in Spring!)
     nestGroup = new T.Group();
     nestGroup.position.set(0.32, 1.56, 0.12);
-    const nestCup = new T.Mesh(new T.CylinderGeometry(0.28, 0.2, 0.16, 8), flatMat(0x9a6d45));
+    const nestCup = new T.Mesh(new T.CylinderGeometry(0.29, 0.21, 0.16, 8), flatMat(0x9a6d45));
     nestCup.castShadow = true;
     nestGroup.add(nestCup);
     nestGroup.visible = false;
     treeVisual.add(nestGroup);
 
-    // Cute 3D Blue Bird perched on the nest in Spring!
-    birdGroup = new T.Group();
-    birdGroup.position.set(0.32, 1.78, 0.12);
-    const bBody = new T.Mesh(new T.IcosahedronGeometry(0.16, 0), flatMat(0x47a8e5));
-    const bBeak = new T.Mesh(new T.ConeGeometry(0.05, 0.14, 4), flatMat(0xf5b832));
-    bBeak.rotation.x = Math.PI / 2; bBeak.position.set(0, 0.02, 0.18);
-    birdGroup.add(bBody, bBeak);
-    birdGroup.visible = false;
-    treeVisual.add(birdGroup);
-
-    treeGroup.position.set(1.72, 0.0, -1.25);
+    treeGroup.position.set(1.75, 0, -1.25);
     treeGroup.add(treeVisual);
-    tagInteractive(treeGroup, "tree");
+    tagInteractive(treeGroup, "object", "tree", false);
     scene.add(treeGroup);
     registerObj("tree", treeGroup, treeVisual, SCALES.tree[sizes.tree]);
 
-    // ---------- Object 3: ⛄ WINTER SNOWBALL -> SNOWMAN -> AUTUMN MELT HAT (Pillar #2!) ----------
-    const snowGroup = new T.Group();
-    const snowVisual = new T.Group();
+    // Cute 3D Blue Bird (visibly waits on wooden perch in Spring, then swoops into Large Tree!)
+    birdGroup = new T.Group();
+    const bBody = new T.Mesh(new T.IcosahedronGeometry(0.17, 0), flatMat(0x47a8e5));
+    bBody.castShadow = true;
+    const bWingL = new T.Mesh(new T.BoxGeometry(0.24, 0.05, 0.14), flatMat(0x368cc7));
+    bWingL.position.set(-0.14, 0.02, 0);
+    const bWingR = bWingL.clone();
+    bWingR.position.x = 0.14;
+    const bBeak = new T.Mesh(new T.ConeGeometry(0.055, 0.15, 4), flatMat(0xf5b832));
+    bBeak.rotation.x = Math.PI / 2;
+    bBeak.position.set(0, 0.02, 0.19);
+    birdGroup.add(bBody, bWingL, bWingR, bBeak);
+    birdGroup.position.copy(PERCH_POS);
+    scene.add(birdGroup);
+
+    // ---------- 3 REAL Separate Snowballs (Winter: Resize Base=L, Drag & Snap Mid=M + Top=S!) ----------
     const snowMat = flatMat(0xf8fbff);
     const btnMat = flatMat(0x252830);
 
-    // Base snowball with 2 cute front buttons (visible in Winter!)
-    const sBase = new T.Mesh(new T.IcosahedronGeometry(0.46, 1), snowMat);
-    sBase.position.y = 0.42; sBase.castShadow = true;
-    const btn1 = new T.Mesh(new T.SphereGeometry(0.05, 6, 6), btnMat);
-    btn1.position.set(0, 0.48, 0.44);
-    const btn2 = btn1.clone(); btn2.position.y = 0.34;
-    snowVisual.add(sBase, btn1, btn2);
+    // Snowball 1: Base Snowball with TWO Black Buttons on front (stays on snow ring, scroll to L!)
+    const baseSnowG = new T.Group();
+    const baseSnowV = new T.Group();
+    const s1Ball = new T.Mesh(new T.IcosahedronGeometry(0.45, 1), snowMat);
+    s1Ball.position.y = 0.41;
+    s1Ball.castShadow = true;
+    const bt1 = new T.Mesh(new T.SphereGeometry(0.055, 6, 6), btnMat);
+    bt1.position.set(0, 0.48, 0.43);
+    const bt2 = bt1.clone();
+    bt2.position.y = 0.32;
+    baseSnowV.add(s1Ball, bt1, bt2);
+    baseSnowG.position.copy(BASE_SNOW_POS);
+    baseSnowG.add(baseSnowV);
+    tagInteractive(baseSnowG, "object", "baseSnow", false);
+    scene.add(baseSnowG);
+    registerObj("baseSnow", baseSnowG, baseSnowV, 0.001);
 
-    // Middle torso snowball (pops on at size M/L!)
-    snowmanMid = new T.Group();
-    const sMid = new T.Mesh(new T.IcosahedronGeometry(0.34, 1), snowMat);
-    sMid.position.y = 0.98; sMid.castShadow = true;
-    const armL = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 0.45, 5), flatMat(0x744d36));
-    armL.position.set(-0.42, 1.02, 0); armL.rotation.z = 1.1;
-    const armR = armL.clone(); armR.position.x = 0.42; armR.rotation.z = -1.1;
-    snowmanMid.add(sMid, armL, armR);
-    snowmanMid.visible = false;
-    snowVisual.add(snowmanMid);
+    // Snowball 2: Draggable + Resizable Middle Snowball with stick arms (snap onto Base + size M!)
+    const midSnowG = new T.Group();
+    const midSnowV = new T.Group();
+    const s2Ball = new T.Mesh(new T.IcosahedronGeometry(0.39, 1), snowMat);
+    s2Ball.position.y = 0.36;
+    s2Ball.castShadow = true;
+    const armL = new T.Mesh(new T.CylinderGeometry(0.025, 0.028, 0.44, 5), flatMat(0x744d36));
+    armL.position.set(-0.42, 0.4, 0);
+    armL.rotation.z = 1.1;
+    const armR = armL.clone();
+    armR.position.x = 0.42;
+    armR.rotation.z = -1.1;
+    const midHit = new T.Mesh(new T.SphereGeometry(0.5, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    midHit.position.y = 0.36;
+    midSnowV.add(s2Ball, armL, armR, midHit);
+    midSnowG.position.copy(MID_HOME_POS);
+    midSnowG.add(midSnowV);
+    tagInteractive(midSnowG, "object", "midSnow", true);
+    scene.add(midSnowG);
+    registerObj("midSnow", midSnowG, midSnowV, 0.001);
 
-    // Head + Carrot Nose + Top Hat (pops on at size L!)
-    snowmanTop = new T.Group();
-    const sHead = new T.Mesh(new T.IcosahedronGeometry(0.24, 1), snowMat);
-    sHead.position.y = 1.44; sHead.castShadow = true;
-    const nose = new T.Mesh(new T.ConeGeometry(0.05, 0.22, 5), flatMat(0xf07a2e));
-    nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.44, 0.28);
-    const seL = new T.Mesh(new T.SphereGeometry(0.032, 6, 6), btnMat);
-    seL.position.set(-0.08, 1.5, 0.21);
-    const seR = seL.clone(); seR.position.x = 0.08;
+    // Snowball 3: Draggable + Resizable Head Snowball with Carrot Nose & Eyes (snap onto Mid + size S!)
+    const topSnowG = new T.Group();
+    const topSnowV = new T.Group();
+    const s3Ball = new T.Mesh(new T.IcosahedronGeometry(0.37, 1), snowMat);
+    s3Ball.position.y = 0.34;
+    s3Ball.castShadow = true;
+    const nose = new T.Mesh(new T.ConeGeometry(0.06, 0.24, 5), flatMat(0xf07a2e));
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 0.34, 0.38);
+    const eyeL = new T.Mesh(new T.SphereGeometry(0.042, 6, 6), btnMat);
+    eyeL.position.set(-0.11, 0.42, 0.32);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.11;
     snowmanHatOnHead = buildTopHat();
-    snowmanHatOnHead.position.set(0, 1.64, 0);
-    snowmanTop.add(sHead, nose, seL, seR, snowmanHatOnHead);
-    snowmanTop.visible = false;
-    snowVisual.add(snowmanTop);
+    snowmanHatOnHead.position.set(0, 0.65, 0);
+    snowmanHatOnHead.scale.setScalar(1.3);
+    snowmanHatOnHead.visible = false;
+    const topHit = new T.Mesh(new T.SphereGeometry(0.5, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    topHit.position.y = 0.36;
+    topSnowV.add(s3Ball, nose, eyeL, eyeR, snowmanHatOnHead, topHit);
+    topSnowG.position.copy(TOP_HOME_POS);
+    topSnowG.add(topSnowV);
+    tagInteractive(topSnowG, "object", "topSnow", true);
+    scene.add(topSnowG);
+    registerObj("topSnow", topSnowG, topSnowV, 0.001);
 
-    snowGroup.position.set(0.35, 0.0, 0.95);
-    snowGroup.add(snowVisual);
-    tagInteractive(snowGroup, "snowman");
-    scene.add(snowGroup);
-    registerObj("snowman", snowGroup, snowVisual, 0.001);
-
-    // Melted Snowman Puddle + Clickable Dropped Top Hat (appears in Autumn after building snowman!)
+    // Melted Snowman Puddle & Draggable Black Top Hat (Autumn after building snowman!)
     puddleMesh = new T.Mesh(
-      new T.CylinderGeometry(0.72, 0.72, 0.04, 12),
+      new T.CylinderGeometry(0.74, 0.74, 0.04, 12),
       new T.MeshStandardMaterial({ color: 0x62c5d8, roughness: 0.15, transparent: true, opacity: 0.85 })
     );
-    puddleMesh.position.set(0.35, 0.02, 0.95);
+    puddleMesh.position.set(BASE_SNOW_POS.x, 0.02, BASE_SNOW_POS.z);
     puddleMesh.visible = false;
     island.add(puddleMesh);
 
     droppedHat = buildTopHat();
-    droppedHat.position.set(0.35, 0.04, 0.95);
-    droppedHat.scale.setScalar(1.25);
+    droppedHat.position.set(BASE_SNOW_POS.x, 0.04, BASE_SNOW_POS.z);
+    droppedHat.scale.setScalar(1.22);
     droppedHat.visible = false;
-    const hatHit = new T.Mesh(new T.SphereGeometry(0.45, 8, 8), new T.MeshBasicMaterial({ visible: false }));
-    hatHit.position.y = 0.2;
+    const hatHit = new T.Mesh(new T.SphereGeometry(0.46, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    hatHit.position.y = 0.22;
     droppedHat.add(hatHit);
-    droppedHat.traverse((ch) => { ch.userData.pickType = "hat"; });
-    island.add(droppedHat);
+    droppedHat.traverse((ch) => {
+      ch.userData.pickType = "hat";
+      ch.userData.draggable = true;
+    });
+    scene.add(droppedHat);
 
-    // Hover Highlight Ring
+    // ---------- Visual Feedback Helpers (Hover Ring + Magnetic Snap Ghosts + Drag Shadow) ----------
     hoverRing = new T.Mesh(
-      new T.RingGeometry(0.62, 0.74, 24),
-      new T.MeshBasicMaterial({ color: 0xffd27a, side: T.DoubleSide, transparent: true, opacity: 0.92 })
+      new T.RingGeometry(0.58, 0.7, 24),
+      new T.MeshBasicMaterial({ color: 0xffd27a, side: T.DoubleSide, transparent: true, opacity: 0.9 })
     );
     hoverRing.rotation.x = -Math.PI / 2;
     hoverRing.visible = false;
     scene.add(hoverRing);
 
-    // ---------- 3 Collectible Monument Pillars ----------
-    createPillar("p1", new T.Vector3(2.02, 0.56, 1.98), socketWorldPos[0], 0xffb36b); // Autumn corner
-    createPillar("p2", new T.Vector3(0.35, 0.52, 0.95), socketWorldPos[1], 0x9decf5); // Melted snowman hat
-    createPillar("p3", new T.Vector3(2.12, 2.28, -1.1), socketWorldPos[2], 0xffe28f); // Winter bird nest
+    snapGhostPillar = new T.Mesh(
+      new T.CylinderGeometry(0.15, 0.18, 0.74, 6),
+      new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.55, wireframe: false })
+    );
+    snapGhostPillar.visible = false;
+    scene.add(snapGhostPillar);
+
+    snapGhostSnow = new T.Mesh(
+      new T.RingGeometry(0.28, 0.44, 20),
+      new T.MeshBasicMaterial({ color: 0x9ef0ff, side: T.DoubleSide, transparent: true, opacity: 0.88 })
+    );
+    snapGhostSnow.rotation.x = -Math.PI / 2;
+    snapGhostSnow.visible = false;
+    scene.add(snapGhostSnow);
+
+    dragShadowMesh = new T.Mesh(
+      new T.RingGeometry(0.001, 0.32, 16),
+      new T.MeshBasicMaterial({ color: 0x1a1c26, transparent: true, opacity: 0.28, side: T.DoubleSide })
+    );
+    dragShadowMesh.rotation.x = -Math.PI / 2;
+    dragShadowMesh.visible = false;
+    scene.add(dragShadowMesh);
+
+    // ---------- 3 Draggable & Snappable Collectible Monument Pillars ----------
+    createPillar("p1", new T.Vector3(2.05, 0.52, 2.02), 0xffb36b); // Autumn corner alcove
+    createPillar("p2", new T.Vector3(BASE_SNOW_POS.x, 0.52, BASE_SNOW_POS.z), 0x8de9f5); // Under melted Top Hat
+    createPillar("p3", new T.Vector3(2.15, 2.34, -1.1), 0xffe28f); // Winter bird nest
   }
 
-  function createPillar(id, homePos, socketPos, accentHex) {
+  function createPillar(id, homePos, accentHex) {
     const g = new T.Group();
     const body = new T.Mesh(
-      new T.CylinderGeometry(0.13, 0.16, 0.7, 6),
+      new T.CylinderGeometry(0.14, 0.17, 0.72, 6),
       flatMat(0xfdf8ef, { emissive: accentHex, emissiveIntensity: 0.38 })
     );
     body.castShadow = true;
     g.add(body);
-    const cap = new T.Mesh(new T.OctahedronGeometry(0.14, 0), new T.MeshBasicMaterial({ color: accentHex }));
+    const cap = new T.Mesh(new T.OctahedronGeometry(0.15, 0), new T.MeshBasicMaterial({ color: accentHex }));
     cap.position.y = 0.46;
     g.add(cap);
-    const hit = new T.Mesh(new T.CylinderGeometry(0.34, 0.34, 1.0, 6), new T.MeshBasicMaterial({ visible: false }));
+    const hit = new T.Mesh(new T.CylinderGeometry(0.36, 0.36, 1.05, 6), new T.MeshBasicMaterial({ visible: false }));
     g.add(hit);
 
     g.position.copy(homePos);
@@ -512,15 +596,25 @@ window.SizeablePuzzle = (function () {
     g.traverse((ch) => {
       ch.userData.pickType = "pillar";
       ch.userData.pillarId = id;
+      ch.userData.draggable = true;
     });
     scene.add(g);
-    pillarObjs[id] = { group: g, homePos: homePos.clone(), socketPos: socketPos.clone(), flyT: 0, flying: false, accentHex };
+    pillarObjs[id] = {
+      group: g,
+      homePos: homePos.clone(),
+      restPos: homePos.clone(),
+      socketIdx: -1,
+      accentHex,
+      detached: false,
+      bounceT: 0,
+    };
   }
 
-  function tagInteractive(group, id) {
+  function tagInteractive(group, pickType, id, draggable) {
     group.traverse((ch) => {
-      ch.userData.pickType = "object";
+      ch.userData.pickType = pickType;
       ch.userData.objId = id;
+      ch.userData.draggable = Boolean(draggable);
     });
   }
 
@@ -537,12 +631,45 @@ window.SizeablePuzzle = (function () {
       CAM_RADIUS * Math.cos(polar) + 0.65,
       CAM_RADIUS * Math.sin(polar) * Math.cos(azimuth)
     );
-    camera.lookAt(0, 0.4, 0);
+    camera.lookAt(0, 0.42, 0);
+  }
+
+  function baseTopY() {
+    return SCALES.baseSnow[sizes.baseSnow] * 0.78;
+  }
+
+  function midTopY() {
+    return baseTopY() + SCALES.midSnow[sizes.midSnow] * 0.68;
+  }
+
+  function checkSnowmanComplete() {
+    if (
+      !snowmanBuilt &&
+      isWinter() &&
+      sizes.baseSnow === 2 &&
+      midSnapped &&
+      sizes.midSnow === 1 &&
+      topSnapped &&
+      sizes.topSnow === 0
+    ) {
+      snowmanBuilt = true;
+      snowmanHatOnHead.visible = true;
+      spawnBurst(new T.Vector3(BASE_SNOW_POS.x, midTopY() + 0.55, BASE_SNOW_POS.z), 0xffffff, 18, 1.65);
+      window.ChimeAudio.gem();
+    }
+  }
+
+  function isSnowballVisible(id) {
+    if (id === "baseSnow" || id === "midSnow" || id === "topSnow") {
+      return isWinter() && !hatReady;
+    }
+    return true;
   }
 
   function scaleObject(id, delta) {
     if (!id || !SCALES[id]) return;
-    if (id === "snowman" && (!isWinter() || hatReady)) return;
+    if (!isSnowballVisible(id)) return;
+    if ((id === "baseSnow" || id === "midSnow" || id === "topSnow") && snowmanBuilt) return;
 
     const cur = sizes[id];
     const next = Math.max(0, Math.min(2, cur + delta));
@@ -558,53 +685,53 @@ window.SizeablePuzzle = (function () {
 
     if (id === "sun") {
       syncSeasonBackdrop();
-      // Autumn melts the built snowman into a puddle + clickable Top Hat!
       if (isAutumn() && snowmanBuilt && !hatReady) {
         hatReady = true;
-        spawnBurst(new T.Vector3(0.35, 0.4, 0.95), 0x8cdcf5, 14, 1.6);
+        droppedHat.position.set(BASE_SNOW_POS.x, 0.04, BASE_SNOW_POS.z);
+        spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.45, BASE_SNOW_POS.z), 0x8cdcf5, 16, 1.6);
         window.ChimeAudio.tap(6);
       }
-      // Spring with large Tree invites the Blue Bird to build a Nest!
       if (isSpring() && sizes.tree === 2 && !nestBuilt) {
         nestBuilt = true;
-        spawnBurst(new T.Vector3(2.12, 2.15, -1.1), 0x85d4ff, 12, 1.4);
+        birdFlyT = 0.01;
         window.ChimeAudio.tap(7);
-      }
-    } else if (id === "snowman") {
-      if (next === 2) {
-        snowmanBuilt = true;
-        spawnBurst(new T.Vector3(0.35, 1.45, 0.95), 0xffffff, 14, 1.5);
-        window.ChimeAudio.gem();
       }
     } else if (id === "tree") {
       if (next === 2 && isSpring() && !nestBuilt) {
         nestBuilt = true;
-        spawnBurst(new T.Vector3(2.12, 2.15, -1.1), 0x85d4ff, 12, 1.4);
+        birdFlyT = 0.01;
         window.ChimeAudio.tap(7);
       }
+    } else {
+      checkSnowmanComplete();
     }
 
     updateHoverPill();
   }
 
-  function clickDroppedHat() {
-    if (!hatReady || hatOpened) return;
-    hatOpened = true;
-    spawnBurst(droppedHat.position.clone().add(new T.Vector3(0, 0.25, 0)), 0xffe08a, 14, 1.5);
-    window.ChimeAudio.tap(7);
+  function revealPillarFromHat() {
+    if (!hatReady || hatMoved) return;
+    hatMoved = true;
+    spawnBurst(new T.Vector3(BASE_SNOW_POS.x, 0.35, BASE_SNOW_POS.z), 0xffe08a, 16, 1.6);
+    window.ChimeAudio.gem();
   }
 
-  function collectPillar(id) {
-    if (pillarsFound[id]) return;
-    pillarsFound[id] = true;
-    const p = pillarObjs[id];
-    p.flying = true;
-    p.flyT = 0;
-    spawnBurst(p.group.position, p.accentHex, 14, 1.7);
-    window.ChimeAudio.gem();
+  function placePillarInSocket(pillarId, socketIdx) {
+    if (pillarsPlaced[pillarId] || socketOwner[socketIdx]) return;
+    pillarsPlaced[pillarId] = true;
+    socketOwner[socketIdx] = pillarId;
+    const p = pillarObjs[pillarId];
+    p.socketIdx = socketIdx;
+    p.detached = true;
+    p.restPos.copy(socketWorldPos[socketIdx]);
+    p.group.position.copy(socketWorldPos[socketIdx]);
+    p.group.rotation.y = 0;
+    p.bounceT = 1;
+    spawnBurst(socketWorldPos[socketIdx], p.accentHex, 16, 1.65);
+    window.ChimeAudio.snapClunk();
     syncCounters();
 
-    if (pillarCount() === 3 && !solved) {
+    if (placedCount() === 3 && !solved) {
       solved = true;
       const hl = document.getElementById("sizeableHintLine");
       if (hl) hl.hidden = true;
@@ -626,59 +753,252 @@ window.SizeablePuzzle = (function () {
 
   function syncCounters() {
     const pEl = document.getElementById("sizeablePillarCount");
-    if (pEl) pEl.textContent = `🏛️ ${pillarCount()}/3`;
+    if (pEl) pEl.textContent = `🏛️ ${placedCount()}/3`;
     const tEl = document.getElementById("sizeableTurtleBadge");
     if (tEl) {
       tEl.textContent = turtleFound ? "🐢 1/1" : "🐢 0/1";
       tEl.classList.toggle("found", turtleFound);
     }
+    // Authentic Sizeable Top-Left 3 Monolith Clue Badges!
+    for (const id of ["p1", "p2", "p3"]) {
+      const badge = document.querySelector(`[data-clue-pillar="${id}"]`);
+      if (badge) badge.classList.toggle("is-found", Boolean(pillarsPlaced[id]));
+    }
+  }
+
+  function isPillarRevealed(id) {
+    if (pillarsPlaced[id]) return true;
+    const p = pillarObjs[id];
+    if (p && p.detached) return true;
+    if (id === "p1") return isAutumn() && autumnBlock.position.y < -0.05;
+    if (id === "p2") return hatMoved;
+    if (id === "p3") return nestBuilt && isWinter() && sizes.tree === 2;
+    return false;
   }
 
   function updateHoverPill() {
     const pill = document.getElementById("sizeableHoverPill");
     if (!pill) return;
-    if (hoveredPick === "pillar") {
-      pill.textContent = "点击拾取光柱";
+
+    if (draggingItem) {
+      if (draggingItem.kind === "pillar") {
+        pill.textContent = draggingItem.snapIdx >= 0 ? "松手吸附进祭坛方框 ✨" : "拖拽光柱到左上祭坛方框中";
+      } else if (draggingItem.kind === "snow") {
+        pill.textContent = draggingItem.willSnap ? "松手叠放到雪人上 ✨" : "拖拽雪球叠放到双扣雪球上（滚轮调 S/M/L）";
+      } else if (draggingItem.kind === "hat") {
+        pill.textContent = "拖开礼帽看看下面！";
+      }
       pill.hidden = false;
-    } else if (hoveredPick === "hat") {
-      pill.textContent = "点击掀开礼帽";
-      pill.hidden = false;
-    } else if (hoveredPick === "turtle") {
-      pill.textContent = "🐢 点击！";
-      pill.hidden = false;
-    } else if (hoveredObj === "sun") {
-      pill.textContent = `滚轮切季节 · ${SEASON_LABELS[sizes.sun]}`;
-      pill.hidden = false;
-    } else if (hoveredObj) {
-      pill.textContent = `滚轮缩放 · ${["S", "M", "L"][sizes[hoveredObj]]}`;
-      pill.hidden = false;
-    } else {
+      return;
+    }
+
+    if (!hoveredHit) {
       pill.hidden = true;
+      return;
+    }
+
+    if (hoveredHit.type === "pillar") {
+      pill.textContent = "左键拖拽光柱 → 祭坛方框吸附";
+      pill.hidden = false;
+    } else if (hoveredHit.type === "hat") {
+      pill.textContent = "左键拖开或点击黑色礼帽";
+      pill.hidden = false;
+    } else if (hoveredHit.type === "turtle") {
+      pill.textContent = "🐢 点击发现隐藏小乌龟！";
+      pill.hidden = false;
+    } else if (hoveredHit.type === "object") {
+      const id = hoveredHit.id;
+      if (id === "sun") {
+        pill.textContent = `滚轮切季节 · ${SEASON_LABELS[sizes.sun]}`;
+      } else if (id === "tree") {
+        pill.textContent = `大树 · 滚轮缩放 [${SIZE_LABELS[sizes.tree]}]`;
+      } else if (id === "baseSnow") {
+        pill.textContent = snowmanBuilt ? "雪人已堆好（试试切换秋天🍁）" : `双扣底座雪球 · 滚轮放大 [${SIZE_LABELS[sizes.baseSnow]}/L]`;
+      } else if (id === "midSnow") {
+        pill.textContent = snowmanBuilt ? "雪人已堆好" : `树枝中雪球 · 左键拖放叠高 / 滚轮调 [${SIZE_LABELS[sizes.midSnow]}/M]`;
+      } else if (id === "topSnow") {
+        pill.textContent = snowmanBuilt ? "雪人已堆好" : `胡萝卜头雪球 · 左键拖放叠顶 / 滚轮调 [${SIZE_LABELS[sizes.topSnow]}/S]`;
+      }
+      pill.hidden = false;
     }
   }
 
-  function raycastAt(evt) {
+  function setPointerFromEvent(evt) {
     const rect = canvas.getBoundingClientRect();
     pointer.x = ((evt.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((evt.clientY - rect.top) / rect.height) * 2 + 1;
+  }
+
+  function raycastAt(evt) {
+    setPointerFromEvent(evt);
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(scene.children, true);
     for (const h of hits) {
       const ud = h.object.userData;
       if (!ud || !ud.pickType) continue;
       if (ud.pickType === "pillar") {
-        const p = pillarObjs[ud.pillarId];
-        if (p && p.group.visible && !pillarsFound[ud.pillarId]) return { type: "pillar", id: ud.pillarId };
+        const id = ud.pillarId;
+        if (!pillarsPlaced[id] && isPillarRevealed(id)) {
+          return { type: "pillar", id, draggable: true };
+        }
       } else if (ud.pickType === "hat") {
-        if (hatReady && !hatOpened && droppedHat.visible) return { type: "hat" };
+        if (hatReady && droppedHat.visible) return { type: "hat", draggable: true };
       } else if (ud.pickType === "turtle") {
-        if (!turtleFound && turtleGroup.visible && isSpring()) return { type: "turtle" };
+        if (!turtleFound && turtleGroup.visible && isSpring()) return { type: "turtle", draggable: false };
       } else if (ud.pickType === "object") {
-        if (ud.objId === "snowman" && (!isWinter() || hatReady)) continue;
-        return { type: "object", id: ud.objId };
+        const id = ud.objId;
+        if (!isSnowballVisible(id)) continue;
+        const canDrag = Boolean(ud.draggable) && !snowmanBuilt;
+        return { type: "object", id, draggable: canDrag };
       }
     }
     return null;
+  }
+
+  function findNearestFreeSocket(worldPos) {
+    let bestIdx = -1;
+    let bestD = 1.35; // generous magnetic snap radius!
+    for (let i = 0; i < 3; i++) {
+      if (socketOwner[i]) continue;
+      const d = Math.hypot(worldPos.x - socketWorldPos[i].x, worldPos.z - socketWorldPos[i].z);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function clampToIsland(v) {
+    v.x = Math.max(-2.65, Math.min(2.65, v.x));
+    v.z = Math.max(-2.65, Math.min(2.65, v.z));
+    return v;
+  }
+
+  function intersectHorizontalPlane(planeY, outVec) {
+    const dirY = raycaster.ray.direction.y;
+    if (Math.abs(dirY) < 1e-5) return false;
+    const t = (planeY - raycaster.ray.origin.y) / dirY;
+    if (t < 0) return false;
+    outVec.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, t);
+    return true;
+  }
+
+  function handleDragMove(evt) {
+    if (!draggingItem) return;
+    setPointerFromEvent(evt);
+    raycaster.setFromCamera(pointer, camera);
+    if (!intersectHorizontalPlane(draggingItem.planeY, tmpVec)) return;
+    clampToIsland(tmpVec);
+
+    if (draggingItem.kind === "pillar") {
+      const p = pillarObjs[draggingItem.id];
+      p.detached = true;
+      p.group.position.set(tmpVec.x, 0.96, tmpVec.z);
+      const sIdx = findNearestFreeSocket(tmpVec);
+      draggingItem.snapIdx = sIdx;
+      if (sIdx >= 0) {
+        snapGhostPillar.visible = true;
+        snapGhostPillar.position.copy(socketWorldPos[sIdx]);
+      } else {
+        snapGhostPillar.visible = false;
+      }
+      dragShadowMesh.visible = true;
+      dragShadowMesh.position.set(tmpVec.x, 0.04, tmpVec.z);
+    } else if (draggingItem.kind === "snow") {
+      const id = draggingItem.id;
+      const g = objGroups[id].group;
+      const distBase = Math.hypot(tmpVec.x - BASE_SNOW_POS.x, tmpVec.z - BASE_SNOW_POS.z);
+
+      let willSnap = false;
+      let snapY = 0;
+      if (id === "midSnow" && distBase < 1.25) {
+        willSnap = true;
+        snapY = baseTopY();
+      } else if (id === "topSnow" && midSnapped && distBase < 1.25) {
+        willSnap = true;
+        snapY = midTopY();
+      }
+
+      draggingItem.willSnap = willSnap;
+      if (willSnap) {
+        g.position.set(BASE_SNOW_POS.x, snapY + 0.14, BASE_SNOW_POS.z);
+        snapGhostSnow.visible = true;
+        snapGhostSnow.position.set(BASE_SNOW_POS.x, snapY + 0.03, BASE_SNOW_POS.z);
+      } else {
+        g.position.set(tmpVec.x, 0.28, tmpVec.z);
+        snapGhostSnow.visible = false;
+      }
+      dragShadowMesh.visible = true;
+      dragShadowMesh.position.set(g.position.x, 0.04, g.position.z);
+    } else if (draggingItem.kind === "hat") {
+      droppedHat.position.set(tmpVec.x, 0.26, tmpVec.z);
+      const distPuddle = Math.hypot(tmpVec.x - BASE_SNOW_POS.x, tmpVec.z - BASE_SNOW_POS.z);
+      if (distPuddle > 0.58) revealPillarFromHat();
+      dragShadowMesh.visible = true;
+      dragShadowMesh.position.set(tmpVec.x, 0.04, tmpVec.z);
+    }
+    updateHoverPill();
+  }
+
+  function finishDrag(shortClick) {
+    if (!draggingItem) return;
+    const item = draggingItem;
+    draggingItem = null;
+    snapGhostPillar.visible = false;
+    snapGhostSnow.visible = false;
+    dragShadowMesh.visible = false;
+
+    if (item.kind === "pillar") {
+      const p = pillarObjs[item.id];
+      if (item.snapIdx >= 0) {
+        placePillarInSocket(item.id, item.snapIdx);
+      } else if (shortClick) {
+        // Gentle bounce to hint drag-to-socket
+        p.bounceT = 0.6;
+        window.ChimeAudio.tap(4);
+      } else {
+        p.restPos.set(p.group.position.x, 0.44, p.group.position.z);
+        p.group.position.copy(p.restPos);
+        window.ChimeAudio.tap(2);
+      }
+    } else if (item.kind === "snow") {
+      const id = item.id;
+      const g = objGroups[id].group;
+      if (item.willSnap) {
+        if (id === "midSnow") {
+          midSnapped = true;
+          g.position.set(BASE_SNOW_POS.x, baseTopY(), BASE_SNOW_POS.z);
+        } else if (id === "topSnow") {
+          topSnapped = true;
+          g.position.set(BASE_SNOW_POS.x, midTopY(), BASE_SNOW_POS.z);
+        }
+        window.ChimeAudio.snapClunk();
+        spawnBurst(g.position.clone().add(new T.Vector3(0, 0.25, 0)), 0xffffff, 10, 1.2);
+        checkSnowmanComplete();
+      } else {
+        if (id === "midSnow") {
+          midSnapped = false;
+          if (topSnapped) {
+            topSnapped = false;
+            objGroups.topSnow.group.position.copy(TOP_HOME_POS);
+          }
+        } else if (id === "topSnow") {
+          topSnapped = false;
+        }
+        g.position.y = 0;
+        window.ChimeAudio.tap(2);
+      }
+    } else if (item.kind === "hat") {
+      if (shortClick && !hatMoved) {
+        // Clicking the hat smoothly tosses it aside so even non-draggers discover Pillar #2 cleanly!
+        droppedHat.position.set(BASE_SNOW_POS.x + 0.92, 0.04, BASE_SNOW_POS.z + 0.32);
+        revealPillarFromHat();
+      } else {
+        droppedHat.position.y = 0.04;
+      }
+    }
+    updateHoverPill();
   }
 
   function animate(ts) {
@@ -691,18 +1011,17 @@ window.SizeablePuzzle = (function () {
 
     updateCamera(Math.min(1, dt * 8.5));
 
-    // 1. Smooth seasonal color transitions across the ENTIRE island!
+    // 1. Seasonal ground, foliage & Sun colors
     seasonGroundMats.forEach((m) => m.color.lerp(C_GROUND[sIdx], lerp));
     treeCanopyMats.forEach((m, i) => {
       const c = C_CANOPY[sIdx].clone();
       if (i === 1) c.offsetHSL(0.01, 0, 0.05);
       m.color.lerp(c, lerp);
     });
-    pondMat.color.lerp(C_POND[sIdx], lerp);
     sunMat.color.lerp(C_SUN[sIdx], lerp);
     sunMat.emissive.lerp(C_SUN[sIdx], lerp);
 
-    // 2. Seasonal falling weather particles (Snow / Blossoms / Maple Leaves)
+    // 2. Falling seasonal particles
     const flakeColor = C_FLAKE[sIdx];
     for (const fl of weatherFlakes) {
       fl.mesh.material.color.setHex(flakeColor);
@@ -717,11 +1036,11 @@ window.SizeablePuzzle = (function () {
       }
     }
 
-    // 3. Elastic scaling for Sun, Tree, and Winter Snowman
+    // 3. Elastic scaling for Sun, Tree, and all 3 separate Snowballs!
     for (const id of Object.keys(SCALES)) {
       const entry = objGroups[id];
-      const hidden = id === "snowman" && (!isWinter() || hatReady);
-      const target = hidden ? 0.001 : SCALES[id][sizes[id]];
+      const visibleNow = isSnowballVisible(id);
+      const target = visibleNow ? SCALES[id][sizes[id]] : 0.001;
 
       const force = (target - entry.curScale) * 145;
       entry.vel = (entry.vel + force * dt) * Math.exp(-10.5 * dt);
@@ -732,58 +1051,78 @@ window.SizeablePuzzle = (function () {
       entry.visual.scale.set(sxz, sy, sxz);
 
       if (id === "sun") {
-        entry.group.position.y = 3.15 + Math.sin(time * 1.4) * 0.1;
+        entry.group.position.y = 3.18 + Math.sin(time * 1.4) * 0.1;
         entry.visual.rotation.z = time * 0.35;
-      } else if (id === "snowman") {
+      } else if (id === "baseSnow" || id === "midSnow" || id === "topSnow") {
         entry.group.visible = entry.curScale > 0.03;
-        snowmanMid.visible = sizes.snowman >= 1;
-        snowmanTop.visible = sizes.snowman >= 2;
       }
     }
 
-    // 4. Tree seasonal foliage & Nest / Blue Bird
+    // Keep stacked snowballs dynamically aligned even if resized after stacking!
+    if (midSnapped && (!draggingItem || draggingItem.id !== "midSnow")) {
+      objGroups.midSnow.group.position.set(BASE_SNOW_POS.x, baseTopY(), BASE_SNOW_POS.z);
+    }
+    if (topSnapped && (!draggingItem || draggingItem.id !== "topSnow")) {
+      objGroups.topSnow.group.position.set(BASE_SNOW_POS.x, midTopY(), BASE_SNOW_POS.z);
+    }
+    if (snowmanHatOnHead) snowmanHatOnHead.visible = snowmanBuilt && isWinter() && !hatReady;
+
+    // 4. Tree foliage, Nest, and animated 3D Blue Bird flying from Perch -> Nest!
     const canopyTarget = isWinter() ? 0.001 : 1;
     const cs = treeCanopyGroup.scale.x + (canopyTarget - treeCanopyGroup.scale.x) * lerp;
     treeCanopyGroup.scale.setScalar(cs);
     treeCanopyGroup.visible = cs > 0.04;
 
-    nestGroup.visible = nestBuilt;
-    birdGroup.visible = nestBuilt && isSpring();
+    nestGroup.visible = nestBuilt && birdFlyT >= 0.85;
+    const nestWorldPos = new T.Vector3(2.15, 2.3, -1.1);
+    if (nestBuilt && birdFlyT < 1) {
+      birdFlyT = Math.min(1, birdFlyT + dt * 1.15);
+      if (birdFlyT >= 1) {
+        spawnBurst(nestWorldPos, 0x85d4ff, 12, 1.4);
+      }
+    }
+
+    birdGroup.visible = isSpring();
     if (birdGroup.visible) {
-      birdGroup.position.y = 1.78 + Math.abs(Math.sin(time * 5)) * 0.09;
-      birdGroup.rotation.y = Math.sin(time * 2.2) * 0.5;
+      if (nestBuilt) {
+        const ease = 1 - Math.pow(1 - birdFlyT, 3);
+        birdGroup.position.lerpVectors(PERCH_POS, nestWorldPos, ease);
+        birdGroup.position.y += Math.sin(birdFlyT * Math.PI) * 1.35 + (birdFlyT >= 1 ? Math.abs(Math.sin(time * 5)) * 0.06 : 0);
+        birdGroup.rotation.y = birdFlyT < 1 ? -0.9 : Math.sin(time * 2.2) * 0.5;
+      } else {
+        birdGroup.position.set(PERCH_POS.x, PERCH_POS.y + Math.abs(Math.sin(time * 3.8)) * 0.05, PERCH_POS.z);
+        birdGroup.rotation.y = -0.75 + Math.sin(time * 1.8) * 0.25;
+      }
     }
 
-    // 5. Autumn lowers Corner Block -> Pillar #1; Spring lowers Back Turf Door -> Hidden Turtle!
-    const cornerTargetY = isAutumn() ? -0.46 : 0.56;
-    cornerBlock.position.y += (cornerTargetY - cornerBlock.position.y) * lerp;
+    // 5. Seasonal Corner Elevator Blocks + Spring Back Turf Chamber!
+    autumnBlock.position.y += ((isAutumn() ? -0.46 : 0.54) - autumnBlock.position.y) * lerp;
+    springBlock.position.y += ((isSpring() ? 0.08 : 0.38) - springBlock.position.y) * lerp;
+    winterBlock.position.y += ((isWinter() ? 0.08 : 0.38) - winterBlock.position.y) * lerp;
+    turfDoor.position.y += ((isSpring() ? -0.82 : -0.18) - turfDoor.position.y) * lerp;
 
-    const turfTargetY = isSpring() ? -0.82 : -0.18;
-    turfDoor.position.y += (turfTargetY - turfDoor.position.y) * lerp;
-
-    // 6. Melted Snowman Puddle & Clickable Top Hat
+    // 6. Melted Puddle & Draggable Top Hat
     puddleMesh.visible = hatReady && !isWinter();
-    droppedHat.visible = hatReady && !hatOpened;
-    if (droppedHat.visible) {
-      droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.5)) * 0.08;
-      droppedHat.rotation.y = Math.sin(time * 1.8) * 0.25;
+    droppedHat.visible = hatReady;
+    if (droppedHat.visible && !hatMoved && (!draggingItem || draggingItem.kind !== "hat")) {
+      droppedHat.position.y = 0.05 + Math.abs(Math.sin(time * 3.4)) * 0.06;
     }
 
-    // 7. Hover ring
-    if (hoveredObj && objGroups[hoveredObj] && objGroups[hoveredObj].group.visible) {
-      const targetObj = objGroups[hoveredObj];
+    // 7. Hover Ring (resizable & draggable objects)
+    if (!draggingItem && hoveredHit && hoveredHit.type === "object" && objGroups[hoveredHit.id]?.group.visible) {
+      const targetObj = objGroups[hoveredHit.id];
       hoverRing.visible = true;
       hoverRing.position.set(
         targetObj.group.position.x,
-        hoveredObj === "sun" ? targetObj.group.position.y - 0.95 : targetObj.group.position.y + 0.06,
+        hoveredHit.id === "sun" ? targetObj.group.position.y - 0.95 : targetObj.group.position.y + 0.05,
         targetObj.group.position.z
       );
-      hoverRing.scale.setScalar(0.8 + targetObj.curScale * 0.42 + Math.sin(time * 5) * 0.035);
+      hoverRing.scale.setScalar(0.75 + targetObj.curScale * 0.4 + Math.sin(time * 5) * 0.035);
     } else {
       hoverRing.visible = false;
     }
 
-    // 8. Vanishing Hidden Turtle pop-out animation (authentic Sizeable!)
+    // 8. Hidden Turtle Spin-Vanish
     if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
       turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
       const s = Math.max(0.001, (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
@@ -792,45 +1131,45 @@ window.SizeablePuzzle = (function () {
       if (turtleVanishT >= 1) turtleGroup.visible = false;
     }
 
-    // 9. Pillars Reveal & Flight
-    const revealMap = {
-      p1: isAutumn() && cornerBlock.position.y < -0.1,
-      p2: hatOpened,
-      p3: nestBuilt && isWinter() && sizes.tree === 2,
-    };
+    // 9. Pillars Visibility & Idle Float
     for (const [id, p] of Object.entries(pillarObjs)) {
-      if (pillarsFound[id]) {
+      const beingDragged = draggingItem && draggingItem.kind === "pillar" && draggingItem.id === id;
+      if (pillarsPlaced[id]) {
         p.group.visible = true;
-        if (p.flying) {
-          p.flyT = Math.min(1, p.flyT + dt * 1.45);
-          const ease = 1 - Math.pow(1 - p.flyT, 3);
-          p.group.position.lerpVectors(p.homePos, p.socketPos, ease);
-          p.group.position.y += Math.sin(p.flyT * Math.PI) * 1.9;
-          p.group.rotation.y += dt * 7;
-          if (p.flyT >= 1) {
-            p.flying = false;
-            p.group.position.copy(p.socketPos);
-            p.group.rotation.y = 0;
-            spawnBurst(p.socketPos, p.accentHex, 10, 1.2);
-          }
+        if (p.bounceT > 0) {
+          p.bounceT = Math.max(0, p.bounceT - dt * 3.5);
+          p.group.position.y = p.restPos.y + Math.sin(p.bounceT * Math.PI) * 0.24;
+        } else {
+          p.group.position.copy(p.restPos);
         }
+      } else if (beingDragged) {
+        p.group.visible = true;
+        p.group.rotation.y += dt * 3.5;
       } else {
-        p.group.visible = revealMap[id];
+        p.group.visible = isPillarRevealed(id);
         if (p.group.visible) {
-          p.group.position.y = p.homePos.y + Math.sin(time * 3.2) * 0.08;
+          const basePos = p.detached ? p.restPos : p.homePos;
+          const bOff = p.bounceT > 0 ? Math.sin(p.bounceT * Math.PI) * 0.22 : 0;
+          if (p.bounceT > 0) p.bounceT = Math.max(0, p.bounceT - dt * 3.2);
+          p.group.position.set(basePos.x, basePos.y + Math.sin(time * 3.2) * 0.07 + bOff, basePos.z);
           p.group.rotation.y += dt * 1.4;
         }
       }
     }
 
-    // 10. Altar Beacon
-    const pc = pillarCount();
-    altarBeacon.rotation.y += dt * (0.6 + pc * 0.8);
-    altarBeacon.position.y = 0.86 + Math.sin(time * 2.5) * 0.07;
-    altarBeacon.material.emissiveIntensity = pc === 3 ? 0.95 : 0.18 + pc * 0.22;
+    // 10. Altar Beacon & Pulsing Empty Square Outlines while holding a Pillar!
+    const pc = placedCount();
+    const holdingPillar = draggingItem && draggingItem.kind === "pillar";
+    altarBeacon.rotation.y += dt * (0.6 + pc * 0.85);
+    altarBeacon.position.y = 1.24 + Math.sin(time * 2.5) * 0.07;
+    altarBeacon.material.emissiveIntensity = pc === 3 ? 0.95 : 0.18 + pc * 0.24;
     altarLight.intensity = pc === 3 ? 2.4 : pc * 0.55;
+
     socketPads.forEach((pad, idx) => {
-      pad.material.emissiveIntensity = pillarsFound[`p${idx + 1}`] ? 0.65 : 0.06;
+      const filled = Boolean(socketOwner[idx]);
+      const pulse = holdingPillar && !filled ? 0.35 + 0.35 * Math.sin(time * 7) : 0.08;
+      pad.frame.material.emissiveIntensity = filled ? 0.65 : pulse;
+      pad.inner.material.emissiveIntensity = filled ? 0.45 : pulse * 0.6;
     });
 
     // 11. Burst Particles
@@ -867,26 +1206,26 @@ window.SizeablePuzzle = (function () {
   function giveHint() {
     const hl = document.getElementById("sizeableHintLine");
     let msg = "";
-    if (!pillarsFound.p1) {
-      targetAzimuth = 0.68;
-      msg = "提示：把天上的「太阳」滚轮放大到 L 切换到秋天，看看前右角的石块！";
+    if (!pillarsPlaced.p1) {
+      targetAzimuth = 0.66;
+      msg = "提示：把天上的「太阳」滚轮放大到 L 切到秋天🍁，前右角石块降下露出光柱 #1，左键拖进左上祭坛方框！";
     } else if (!snowmanBuilt) {
-      targetAzimuth = 0.62;
-      msg = "提示：把「太阳」缩小到 S 切到冬天，把雪地上的雪球放大到 L 堆成大雪人！";
-    } else if (!pillarsFound.p2) {
-      targetAzimuth = 0.62;
-      msg = "提示：切回秋天（太阳放大到 L）让雪人融化，点击留下的黑色礼帽！";
+      targetAzimuth = 0.58;
+      msg = "提示：太阳缩到 S 切冬天❄️：把双扣底座雪球放大到 L，再把树枝中雪球（M）与胡萝卜雪人头（S）依次左键拖放叠上去！";
+    } else if (!pillarsPlaced.p2) {
+      targetAzimuth = 0.58;
+      msg = "提示：切回秋天🍁（太阳 L）融化雪人，左键拖开（或点击）留下的黑色礼帽，把光柱 #2 拖进祭坛方框！";
     } else if (!nestBuilt) {
-      targetAzimuth = 0.85;
-      msg = "提示：把角落的大树放大到 L，再把太阳调到春天（M）招来小鸟筑巢！";
-    } else if (!pillarsFound.p3) {
-      targetAzimuth = 0.85;
-      msg = "提示：鸟巢搭好啦！再把太阳缩到冬天（S）让树叶落光，就能拿到鸟巢里的光柱！";
+      targetAzimuth = 0.88;
+      msg = "提示：把角落大树放大到 L，再把太阳调到春天🌸（M），木桩上的小蓝鸟就会飞进去筑巢！";
+    } else if (!pillarsPlaced.p3) {
+      targetAzimuth = 0.88;
+      msg = "提示：小鸟筑巢完成！把太阳缩到冬天❄️（S）让树叶落尽，把鸟巢里的光柱 #3 拖进祭坛方框！";
     } else if (!turtleFound) {
-      targetAzimuth = Math.PI - 0.15;
-      msg = "彩蛋提示：把太阳调到春天（M），旋转视角到岛屿背面草皮暗格看看 🐢";
+      targetAzimuth = Math.PI - 0.16;
+      msg = "彩蛋提示：把太阳调到春天🌸（M），旋转到岛屿背面，草皮暗格里藏着小乌龟 🐢";
     } else {
-      msg = "✦ Seasons 四季岛三根光柱和隐藏小乌龟已全部找到！";
+      msg = "✦ Seasons 四季岛三根光柱和隐藏小乌龟已全部集齐！";
     }
     if (hl) {
       hl.textContent = msg;
@@ -896,13 +1235,23 @@ window.SizeablePuzzle = (function () {
   }
 
   function reset(alsoResetTurtle = false) {
-    sizes = { sun: 1, tree: 0, snowman: 0 };
+    sizes = { sun: 1, tree: 0, baseSnow: 0, midSnow: 0, topSnow: 2 };
+    midSnapped = false;
+    topSnapped = false;
     snowmanBuilt = false;
     hatReady = false;
-    hatOpened = false;
+    hatMoved = false;
     nestBuilt = false;
-    pillarsFound = { p1: false, p2: false, p3: false };
+    birdFlyT = 0;
+    pillarsPlaced = { p1: false, p2: false, p3: false };
+    socketOwner = [null, null, null];
+    draggingItem = null;
     solved = false;
+
+    objGroups.midSnow.group.position.copy(MID_HOME_POS);
+    objGroups.topSnow.group.position.copy(TOP_HOME_POS);
+    droppedHat.position.set(BASE_SNOW_POS.x, 0.04, BASE_SNOW_POS.z);
+
     if (alsoResetTurtle && turtleGroup) {
       turtleFound = false;
       turtleVanishT = 0;
@@ -911,8 +1260,10 @@ window.SizeablePuzzle = (function () {
       turtleGroup.rotation.set(0, Math.PI, 0);
     }
     for (const p of Object.values(pillarObjs)) {
-      p.flying = false;
-      p.flyT = 0;
+      p.socketIdx = -1;
+      p.detached = false;
+      p.bounceT = 0;
+      p.restPos.copy(p.homePos);
       p.group.position.copy(p.homePos);
       p.group.visible = false;
     }
@@ -923,19 +1274,25 @@ window.SizeablePuzzle = (function () {
   }
 
   function forceSolveVisual() {
-    sizes = { sun: 2, tree: 2, snowman: 2 };
+    sizes = { sun: 2, tree: 2, baseSnow: 2, midSnow: 1, topSnow: 0 };
+    midSnapped = true;
+    topSnapped = true;
     snowmanBuilt = true;
     hatReady = true;
-    hatOpened = true;
+    hatMoved = true;
     nestBuilt = true;
-    pillarsFound = { p1: true, p2: true, p3: true };
+    birdFlyT = 1;
+    pillarsPlaced = { p1: true, p2: true, p3: true };
+    socketOwner = ["p1", "p2", "p3"];
     solved = true;
-    for (const p of Object.values(pillarObjs)) {
-      p.flying = false;
-      p.flyT = 1;
-      p.group.position.copy(p.socketPos);
+    ["p1", "p2", "p3"].forEach((id, idx) => {
+      const p = pillarObjs[id];
+      p.socketIdx = idx;
+      p.detached = true;
+      p.restPos.copy(socketWorldPos[idx]);
+      p.group.position.copy(socketWorldPos[idx]);
       p.group.visible = true;
-    }
+    });
     syncSeasonBackdrop();
     syncCounters();
   }
@@ -972,49 +1329,86 @@ window.SizeablePuzzle = (function () {
         syncCounters();
       }
 
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
       canvas.addEventListener("pointermove", (e) => {
-        if (isDragging) {
+        if (draggingItem) {
+          orbitMoved += Math.hypot(e.clientX - prevX, e.clientY - prevY);
+          prevX = e.clientX;
+          prevY = e.clientY;
+          handleDragMove(e);
+          return;
+        }
+        if (isOrbiting) {
           const dx = e.clientX - prevX;
           const dy = e.clientY - prevY;
           prevX = e.clientX;
           prevY = e.clientY;
-          dragMoved += Math.hypot(dx, dy);
+          orbitMoved += Math.hypot(dx, dy);
           targetAzimuth -= dx * 0.0085;
           targetPolar = Math.max(0.45, Math.min(1.36, targetPolar - dy * 0.0055));
           return;
         }
-        const hit = raycastAt(e);
-        hoveredObj = hit && hit.type === "object" ? hit.id : null;
-        hoveredPick = hit && (hit.type === "pillar" || hit.type === "turtle" || hit.type === "hat") ? hit.type : null;
-        canvas.classList.toggle("hover-scalable", Boolean(hoveredObj));
-        canvas.classList.toggle("hover-pickable", Boolean(hoveredPick));
+        hoveredHit = raycastAt(e);
+        const isScalable = hoveredHit && hoveredHit.type === "object";
+        const isDraggable = hoveredHit && hoveredHit.draggable;
+        const isPick = hoveredHit && hoveredHit.type === "turtle";
+        canvas.classList.toggle("hover-draggable", Boolean(isDraggable));
+        canvas.classList.toggle("hover-scalable", Boolean(isScalable && !isDraggable));
+        canvas.classList.toggle("hover-pickable", Boolean(isPick));
         updateHoverPill();
       });
 
       canvas.addEventListener("pointerleave", () => {
-        hoveredObj = null;
-        hoveredPick = null;
-        canvas.classList.remove("hover-scalable", "hover-pickable");
-        updateHoverPill();
+        if (!draggingItem && !isOrbiting) {
+          hoveredHit = null;
+          canvas.classList.remove("hover-scalable", "hover-pickable", "hover-draggable");
+          updateHoverPill();
+        }
       });
 
       canvas.addEventListener("pointerdown", (e) => {
-        isDragging = true;
-        dragMoved = 0;
         prevX = e.clientX;
         prevY = e.clientY;
+        orbitMoved = 0;
+
+        // Right-click always orbits (authentic Sizeable controls!)
+        if (e.button === 2) {
+          isOrbiting = true;
+          canvas.setPointerCapture(e.pointerId);
+          return;
+        }
+
+        const hit = raycastAt(e);
+        if (hit && hit.draggable) {
+          if (hit.type === "pillar") {
+            draggingItem = { kind: "pillar", id: hit.id, planeY: 0.92, snapIdx: -1 };
+          } else if (hit.type === "object" && (hit.id === "midSnow" || hit.id === "topSnow")) {
+            draggingItem = { kind: "snow", id: hit.id, planeY: 0.28, willSnap: false };
+          } else if (hit.type === "hat") {
+            draggingItem = { kind: "hat", id: "hat", planeY: 0.22 };
+          }
+          window.ChimeAudio.tap(4);
+          canvas.setPointerCapture(e.pointerId);
+          updateHoverPill();
+          return;
+        }
+
+        isOrbiting = true;
         canvas.setPointerCapture(e.pointerId);
       });
 
       canvas.addEventListener("pointerup", (e) => {
-        if (!isDragging) return;
-        isDragging = false;
-        if (dragMoved < 6) {
+        if (draggingItem) {
+          finishDrag(orbitMoved < 7);
+          return;
+        }
+        if (!isOrbiting) return;
+        isOrbiting = false;
+        if (orbitMoved < 6) {
           const hit = raycastAt(e);
           if (!hit) return;
-          if (hit.type === "pillar") collectPillar(hit.id);
-          else if (hit.type === "hat") clickDroppedHat();
-          else if (hit.type === "turtle") collectTurtle();
+          if (hit.type === "turtle") collectTurtle();
           else if (hit.type === "object" && e.pointerType === "touch") {
             const cur = sizes[hit.id];
             scaleObject(hit.id, cur < 2 ? 1 : -2);
@@ -1029,9 +1423,9 @@ window.SizeablePuzzle = (function () {
           const hit = raycastAt(e);
           if (!hit || hit.type !== "object") return;
           e.preventDefault();
-          hoveredObj = hit.id;
+          hoveredHit = hit;
           const now = Date.now();
-          if (now - wheelLock < 185) return;
+          if (now - wheelLock < 180) return;
           wheelLock = now;
           scaleObject(hit.id, e.deltaY < 0 ? 1 : -1);
         },
@@ -1047,15 +1441,32 @@ window.SizeablePuzzle = (function () {
     },
     forceSolveVisual,
     reset,
+    // Deterministic verification hooks
     _scaleObj: scaleObject,
-    _clickHat: clickDroppedHat,
-    _collectPillar: collectPillar,
+    _snapMid() {
+      midSnapped = true;
+      objGroups.midSnow.group.position.set(BASE_SNOW_POS.x, baseTopY(), BASE_SNOW_POS.z);
+      checkSnowmanComplete();
+    },
+    _snapTop() {
+      topSnapped = true;
+      objGroups.topSnow.group.position.set(BASE_SNOW_POS.x, midTopY(), BASE_SNOW_POS.z);
+      checkSnowmanComplete();
+    },
+    _moveHat() {
+      droppedHat.position.set(BASE_SNOW_POS.x + 0.92, 0.04, BASE_SNOW_POS.z + 0.32);
+      revealPillarFromHat();
+    },
+    _snapPillar(id, idx) {
+      placePillarInSocket(id, idx);
+    },
     _collectTurtle: collectTurtle,
     _orbitToTurfBack() {
-      targetAzimuth = Math.PI - 0.15;
+      targetAzimuth = Math.PI - 0.16;
       azimuth = targetAzimuth;
       targetPolar = 1.04;
       polar = targetPolar;
     },
+    _getState: () => ({ sizes: { ...sizes }, midSnapped, topSnapped, snowmanBuilt, hatReady, hatMoved, nestBuilt, pillarsPlaced: { ...pillarsPlaced }, turtleFound, solved }),
   };
 })();

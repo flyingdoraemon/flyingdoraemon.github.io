@@ -1,8 +1,12 @@
 /**
- * 应用主控：渲染三座碑解锁档案（Puzzle Hunt & CTF / 游戏清单 / 个人经历与公开项目）+ 乌龟彩蛋
+ * 应用主控：
+ *  - 三座主碑通关无弹窗 → 光点从谜题飞向右上角激活纪念碑谷机关！
+ *  - 三座全通后，右上角纪念碑谷关卡全部机关解锁，可操控艾达完成真实埃舍尔不可能几何登顶！
+ *  - 三个隐藏彩蛋（Akari 点坏灯泡→Shikaku 数方 / Sizeable 春季草皮小乌龟 / Linelight 长按 D 向左紫轨隐藏关）
+ *    全部收集后，额外解锁右上角纪念碑谷隐藏章《图腾与乌鸦》！
  */
 (function () {
-  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v4";
+  const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v5";
   const THEME_KEY = "flyingdoraemon_monument_theme_v1";
   const data = window.PROFILE_DATA;
 
@@ -17,11 +21,20 @@
           akari: Boolean(parsed.akari),
           sizeable: Boolean(parsed.sizeable),
           linelight: Boolean(parsed.linelight),
+          bulbShikaku: Boolean(parsed.bulbShikaku),
           turtle: Boolean(parsed.turtle),
+          linelightSecret: Boolean(parsed.linelightSecret),
         };
       }
     } catch (_) {}
-    return { akari: false, sizeable: false, linelight: false, turtle: false };
+    return {
+      akari: false,
+      sizeable: false,
+      linelight: false,
+      bulbShikaku: false,
+      turtle: false,
+      linelightSecret: false,
+    };
   }
 
   function saveUnlocks() {
@@ -30,15 +43,134 @@
     } catch (_) {}
   }
 
-  function showToast(msg) {
-    const el = document.getElementById("toast");
-    if (!el) return;
-    el.textContent = msg;
-    el.classList.add("show");
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  // ---------- Luminous Light-Orb Flight Animation (No Popups on Monument Solve!) ----------
+  const activeOrbs = [];
+  let orbRaf = null;
+
+  function ensureOrbLoop() {
+    if (orbRaf) return;
+    const canvas = document.getElementById("orbFlightCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+
+    const step = (ts) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (canvas.width !== Math.round(vw * dpr) || canvas.height !== Math.round(vh * dpr)) {
+        canvas.width = Math.round(vw * dpr);
+        canvas.height = Math.round(vh * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, vw, vh);
+
+      for (let i = activeOrbs.length - 1; i >= 0; i--) {
+        const o = activeOrbs[i];
+        if (!o.startTs) o.startTs = ts;
+        const rawT = Math.min(1, (ts - o.startTs) / o.duration);
+        // Smooth cubic ease-in-out
+        const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+
+        // Re-sample live target rect in case user scrolled mid-flight
+        const tRect = o.targetEl.getBoundingClientRect();
+        const ex = tRect.left + tRect.width * 0.5;
+        const ey = tRect.top + tRect.height * 0.5;
+
+        const inv = 1 - t;
+        const x = inv * inv * o.sx + 2 * inv * t * o.cx + t * t * ex;
+        const y = inv * inv * o.sy + 2 * inv * t * o.cy + t * t * ey;
+
+        o.trail.push({ x, y, life: 1 });
+        if (o.trail.length > 26) o.trail.shift();
+
+        // Draw luminous comet tail
+        for (let j = 0; j < o.trail.length; j++) {
+          const pt = o.trail[j];
+          pt.life -= 0.045;
+          const frac = Math.max(0, (j / o.trail.length) * Math.max(0, pt.life));
+          ctx.fillStyle = o.color;
+          ctx.globalAlpha = frac * 0.65;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 1.8 + frac * 5.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw glowing orb core
+        ctx.globalAlpha = 1;
+        const halo = ctx.createRadialGradient(x, y, 1, x, y, 26);
+        halo.addColorStop(0, "#ffffff");
+        halo.addColorStop(0.32, o.color);
+        halo.addColorStop(1, "rgba(255,220,130,0)");
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(x, y, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (rawT >= 1) {
+          activeOrbs.splice(i, 1);
+          if (o.onArrive) o.onArrive();
+        }
+      }
+
+      if (activeOrbs.length > 0) {
+        orbRaf = requestAnimationFrame(step);
+      } else {
+        ctx.clearRect(0, 0, vw, vh);
+        orbRaf = null;
+      }
+    };
+    orbRaf = requestAnimationFrame(step);
   }
 
+  function launchUnlockOrb(fromSelector, color, gearKey, onArrive) {
+    const srcEl = document.querySelector(fromSelector);
+    const targetEl = document.getElementById("progressPill");
+    if (!srcEl || !targetEl) {
+      if (onArrive) onArrive();
+      return;
+    }
+
+    const sRect = srcEl.getBoundingClientRect();
+    const tRect = targetEl.getBoundingClientRect();
+    const sx = Math.max(24, Math.min(window.innerWidth - 24, sRect.left + sRect.width * 0.5));
+    const sy = Math.max(60, Math.min(window.innerHeight - 24, sRect.top + sRect.height * 0.5));
+    const ex = tRect.left + tRect.width * 0.5;
+    const ey = tRect.top + tRect.height * 0.5;
+
+    // Graceful Monument-Valley arc curving gently right & upward
+    const cx = Math.min(window.innerWidth - 36, Math.max(sx, ex) + 60);
+    const cy = Math.max(40, (sy + ey) * 0.45 - 80);
+
+    window.ChimeAudio.orbLaunch();
+    activeOrbs.push({
+      sx, sy, cx, cy,
+      targetEl,
+      color,
+      duration: 780,
+      startTs: 0,
+      trail: [],
+      onArrive() {
+        targetEl.classList.remove("is-activating");
+        void targetEl.offsetWidth;
+        targetEl.classList.add("is-activating");
+
+        if (gearKey) {
+          const g = targetEl.querySelector(`[data-gear="${gearKey}"]`);
+          if (g) {
+            g.classList.remove("just-lit");
+            void g.offsetWidth;
+            g.classList.add("just-lit");
+          }
+        }
+        const idx = gearKey === "akari" ? 0 : gearKey === "sizeable" ? 1 : 2;
+        window.ChimeAudio.orbLand(idx);
+        if (onArrive) onArrive();
+      },
+    });
+    ensureOrbLoop();
+  }
+
+  // ---------- Render Profile Content ----------
   function renderHeroAndFooter() {
     const subEl = document.getElementById("heroSubtitle");
     const footerEl = document.getElementById("footerCard");
@@ -119,7 +251,7 @@
             .map(
               (sec, idx) => `
             <div class="sub-heading" style="${idx > 0 ? "margin-top: 1.2rem;" : ""}">${sec.group}</div>
-            <div class="cards-grid-${sec.items.length === 2 ? "2" : "2"}">
+            <div class="cards-grid-2">
               ${sec.items.map(renderLinkableCard).join("")}
             </div>`
             )
@@ -182,11 +314,33 @@
     }
   }
 
-  function syncUi() {
+  function syncUi(pulseMvId = null) {
     const count = ["akari", "sizeable", "linelight"].filter((k) => unlocked[k]).length;
+    const secretCount = ["bulbShikaku", "turtle", "linelightSecret"].filter((k) => unlocked[k]).length;
+
     const progressText = document.getElementById("progressText");
     if (progressText) {
-      progressText.textContent = unlocked.turtle ? `${count} / 3 · 🐢` : `${count} / 3`;
+      progressText.textContent = count === 3 ? "✦ 碑谷全开" : `${count} / 3`;
+    }
+
+    const pill = document.getElementById("progressPill");
+    if (pill) {
+      pill.classList.toggle("all-lit", count === 3);
+      for (const k of ["akari", "sizeable", "linelight"]) {
+        const g = pill.querySelector(`[data-gear="${k}"]`);
+        if (g) g.classList.toggle("is-lit", unlocked[k]);
+      }
+    }
+
+    const secretPip = document.getElementById("mvSecretPip");
+    if (secretPip) {
+      if (secretCount > 0) {
+        secretPip.hidden = false;
+        secretPip.textContent = secretCount === 3 ? "✦ 彩蛋3/3" : `✦ ${secretCount}/3`;
+        secretPip.classList.toggle("is-complete", secretCount === 3);
+      } else {
+        secretPip.hidden = true;
+      }
     }
 
     const quickBtn = document.getElementById("quickUnlockBtn");
@@ -217,6 +371,11 @@
       }
     }
 
+    const akSec = document.getElementById("akariSecretBadge");
+    if (akSec) akSec.hidden = !unlocked.bulbShikaku;
+    const llSec = document.getElementById("linelightSecretBadge");
+    if (llSec) llSec.hidden = !unlocked.linelightSecret;
+
     const turtlePanel = document.getElementById("unlock-turtle");
     if (turtlePanel) {
       if (unlocked.turtle) {
@@ -227,35 +386,87 @@
       }
     }
 
-    window.HeroSanctuary.update(unlocked);
+    window.HeroSanctuary.update(unlocked, pulseMvId);
   }
 
-  function unlockMonument(id, { silent = false, scrollToPanel = true } = {}) {
+  function unlockMonument(id, { silent = false } = {}) {
     const wasLit = unlocked[id];
     unlocked[id] = true;
     saveUnlocks();
     renderUnlockedPanel(id);
-    syncUi();
 
-    if (!silent) {
-      window.ChimeAudio.unlock();
-      const labels = { akari: "✦ 碑 I 已解锁", sizeable: "✦ 碑 II 已解锁", linelight: "✦ 碑 III 已解锁" };
-      showToast(labels[id]);
-    }
+    const orbMeta = {
+      akari:     { sel: "#akariCanvas",     color: "#f5c25b", pulse: "m1" },
+      sizeable:  { sel: "#sizeableCanvas",  color: "#ef9d8c", pulse: "m2" },
+      linelight: { sel: "#linelightCanvas", color: "#7cc8f7", pulse: "m3" },
+    }[id];
 
-    if (scrollToPanel && !wasLit) {
-      setTimeout(() => {
-        document.getElementById(`unlock-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 220);
+    if (!silent && !wasLit && orbMeta) {
+      // No popup! Launch a luminous light orb from the puzzle straight to the top-right MV sigil!
+      syncUi(null);
+      launchUnlockOrb(orbMeta.sel, orbMeta.color, id, () => {
+        syncUi(orbMeta.pulse);
+      });
+    } else {
+      syncUi(orbMeta ? orbMeta.pulse : null);
     }
   }
 
-  function unlockTurtle() {
-    unlocked.turtle = true;
+  function unlockSecretEgg(eggKey, fromSelector) {
+    const wasFound = unlocked[eggKey];
+    unlocked[eggKey] = true;
     saveUnlocks();
-    renderTurtlePanel();
-    syncUi();
-    showToast("🐢 在春季草皮暗格里找到了隐藏小乌龟！");
+
+    const allThree = unlocked.bulbShikaku && unlocked.turtle && unlocked.linelightSecret;
+    if (!wasFound) {
+      syncUi(null);
+      launchUnlockOrb(fromSelector, allThree ? "#7ef0c2" : "#b98cff", null, () => {
+        syncUi(allThree ? "secret" : null);
+      });
+    } else {
+      syncUi(allThree ? "secret" : null);
+    }
+  }
+
+  // ---------- Broken Bulb Compensation Modal (Akari -> Shikaku) ----------
+  function initBrokenBulbModal() {
+    const modal = document.getElementById("brokenBulbModal");
+    const noticeView = document.getElementById("bulbNoticeView");
+    const shikakuView = document.getElementById("shikakuView");
+    const closeBtn = document.getElementById("closeBulbModal");
+    const acceptBtn = document.getElementById("acceptShikakuBtn");
+    const repairBtn = document.getElementById("repairBulbOnlyBtn");
+
+    const closeModal = (repair = false) => {
+      if (modal) modal.hidden = true;
+      if (repair) window.AkariPuzzle.repairSecretBulb(unlocked.bulbShikaku);
+    };
+
+    acceptBtn?.addEventListener("click", () => {
+      if (noticeView) noticeView.hidden = true;
+      if (shikakuView) shikakuView.hidden = false;
+      window.ShikakuPuzzle.init(() => {
+        window.AkariPuzzle.repairSecretBulb(true);
+        unlockSecretEgg("bulbShikaku", "#shikakuCanvas");
+      });
+      window.ChimeAudio.tap(6);
+    });
+
+    repairBtn?.addEventListener("click", () => {
+      window.ChimeAudio.tap(3);
+      closeModal(true);
+    });
+    closeBtn?.addEventListener("click", () => closeModal(unlocked.bulbShikaku));
+    modal?.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal(unlocked.bulbShikaku);
+    });
+
+    return function openBrokenBulbModal() {
+      if (!modal) return;
+      if (noticeView) noticeView.hidden = false;
+      if (shikakuView) shikakuView.hidden = true;
+      modal.hidden = false;
+    };
   }
 
   function initTheme() {
@@ -276,6 +487,7 @@
       document.documentElement.setAttribute("data-theme", next);
       localStorage.setItem(THEME_KEY, next);
       updateIcon();
+      window.ShikakuPuzzle?.render();
       window.ChimeAudio.tap(4);
     });
   }
@@ -286,7 +498,6 @@
     btn?.addEventListener("click", () => {
       const on = window.ChimeAudio.toggle();
       if (icon) icon.textContent = on ? "🔊" : "🔇";
-      showToast(on ? "音效已开启" : "已静音");
     });
   }
 
@@ -295,15 +506,37 @@
     initTheme();
     initSound();
 
+    const openBrokenBulbModal = initBrokenBulbModal();
+
     window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked);
-    window.AkariPuzzle.init(() => unlockMonument("akari"), unlocked.akari);
+    window.AkariPuzzle.init(() => unlockMonument("akari"), unlocked.akari, {
+      onBulbBreak: openBrokenBulbModal,
+      alreadyBonusSolved: unlocked.bulbShikaku,
+    });
     window.SizeablePuzzle.init(
       () => unlockMonument("sizeable"),
-      unlockTurtle,
+      () => unlockSecretEgg("turtle", "#sizeableCanvas"),
       unlocked.sizeable,
       unlocked.turtle
     );
-    window.LinelightPuzzle.init(() => unlockMonument("linelight"), unlocked.linelight);
+    window.LinelightPuzzle.init(
+      () => unlockMonument("linelight"),
+      () => unlockSecretEgg("linelightSecret", "#linelightCanvas"),
+      unlocked.linelight,
+      unlocked.linelightSecret
+    );
+
+    // Clicking the top-right Monument Valley Mechanism Sigil smoothly jumps up to the real MV game!
+    document.getElementById("progressPill")?.addEventListener("click", () => {
+      const stage = document.getElementById("heroSanctuary");
+      if (stage) {
+        stage.scrollIntoView({ behavior: "smooth", block: "center" });
+        stage.classList.remove("mv-focus-ring");
+        void stage.offsetWidth;
+        stage.classList.add("mv-focus-ring");
+      }
+      window.ChimeAudio.tap(5);
+    });
 
     document.getElementById("akariSkip")?.addEventListener("click", () => {
       window.AkariPuzzle.forceSolveVisual();
@@ -326,19 +559,28 @@
       saveUnlocks();
       ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
       syncUi();
-      window.ChimeAudio.unlock();
-      showToast("✦ 已展开全部三座碑的内容");
-      document.getElementById("monument-1")?.scrollIntoView({ behavior: "smooth" });
+      launchUnlockOrb("#akariCanvas", "#f5c25b", "akari", () => syncUi("m1"));
+      setTimeout(() => launchUnlockOrb("#sizeableCanvas", "#ef9d8c", "sizeable", () => syncUi("m2")), 140);
+      setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
     });
 
     document.getElementById("resetAllBtn")?.addEventListener("click", () => {
-      unlocked = { akari: false, sizeable: false, linelight: false, turtle: false };
+      unlocked = {
+        akari: false,
+        sizeable: false,
+        linelight: false,
+        bulbShikaku: false,
+        turtle: false,
+        linelightSecret: false,
+      };
       saveUnlocks();
       window.AkariPuzzle.reset();
+      window.AkariPuzzle.repairSecretBulb(false);
       window.SizeablePuzzle.reset(true);
-      window.LinelightPuzzle.reset();
+      window.LinelightPuzzle.reset(true);
+      window.ShikakuPuzzle?.reset();
+      window.HeroSanctuary.resetAll();
       syncUi();
-      showToast("已重置全部进度");
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 

@@ -1,10 +1,15 @@
 /**
- * 碑 III · 原版视觉资产 & 弹簧动效还原 Linelight 极简光轨解谜
- * 对照原版官方画面重构：
- *  - 1.5px 极细微光轨道 + 45° 切角电路折弯，去掉一切杂乱虚线连线，纯靠色彩建立机关映射
- *  - 原版双半圆哑铃切换开关（◓─◒）+ 物理平行平移的蓝色滑动轨道（二阶阻尼弹簧微过冲）
- *  - 原版翡翠绿双线压力感应夹槽（═）+ 垂直矩形带光点（pip）锁门
- *  - 星芒短光段 Dash（速度弹性拉伸 + 宽域氛围光晕 + 渐隐余辉尾迹 + 碰撞星尘消散粒子）
+ * 碑 III · 原版视觉资产 & 弹簧动效还原《Linelight》+ 隐藏向左紫轨彩蛋关卡
+ *
+ * 1. 主关卡（x: 0..760）：
+ *    - 1.5px 极细微光轨道 + 45° 切角折弯 + 原版蓝色哑铃开关（◓─◒）+ 平行滑动蓝桥 + 翡翠绿双线夹槽（═）+ 坍缩绿门
+ *    - 通关后**绝不暂停画面**，玩家可继续自由滑动探索！
+ * 2. 隐藏向左关卡（x: -760..0）：
+ *    - 触发条件：长按 D 键超过 0.8 秒（或在最左端长按 A/← 超过 0.8 秒）→ 起点左侧生长出原版紫罗兰隐藏通道！
+ *    - 向左滑入后镜头平滑左移，进入高阶《Linelight》World 2 机制关卡：
+ *      · 橙色同步敌人（Orange Sync Enemy）：**只在你移动时才同步移动**，考验节奏与双开关配合！
+ *      · 红色巡逻敌人（Red Patrol）：巡逻左上矩形回路，守护金色钥匙！
+ *      · 双色联动开关（品红 ◓─◒ + 天蓝 ◓─◒）+ 金色钥匙与钥匙孔门 + 翡翠绿夹槽困敌开门 → 摘取隐藏翡翠星（◆）！
  */
 window.LinelightPuzzle = (function () {
   const W = 760;
@@ -15,6 +20,7 @@ window.LinelightPuzzle = (function () {
   const CORNER_ASSIST_PX = 44;
 
   const NODES = {
+    // ---- Main Room (0 .. 760) ----
     start:    { x: 60,  y: 148 },
     jL:       { x: 205, y: 148 },
     swCorner: { x: 205, y: 68  },
@@ -27,9 +33,35 @@ window.LinelightPuzzle = (function () {
     lowGate:  { x: 374, y: 248 },
     jLow:     { x: 425, y: 248 },
     padR:     { x: 464, y: 248 },
+
+    // ---- Secret Left Room (-760 .. 0) ----
+    sEntry:     { x: -60,  y: 148 },
+    sJ1:        { x: -175, y: 148 },
+    sMagC:      { x: -175, y: 64  },
+    sMagSw:     { x: -245, y: 64  },
+    sMagTip:    { x: -295, y: 64  },
+    sJ2:        { x: -325, y: 148 },
+    sBlueC:     { x: -325, y: 64  },
+    sBlueSw:    { x: -405, y: 64  },
+    sKeyBr:     { x: -455, y: 64  },
+    sKL1:       { x: -495, y: 64  },
+    sKL2:       { x: -605, y: 64  },
+    sKeyNode:   { x: -605, y: 88  },
+    sKL3:       { x: -605, y: 112 },
+    sKL4:       { x: -495, y: 112 },
+    sJ3:        { x: -475, y: 148 },
+    sKeyGate:   { x: -565, y: 148 },
+    sGreenGate: { x: -632, y: 148 },
+    sGoal:      { x: -700, y: 148 },
+    // Lower isolated Orange Sync Enemy track (y = 252)
+    sLowL:      { x: -556, y: 252 },
+    sLowBlueG:  { x: -468, y: 252 },
+    sLowMagG:   { x: -300, y: 252 },
+    sLowR:      { x: -175, y: 252 },
   };
 
   const EDGES = [
+    // Main Room
     { id: "eEntry",      a: "start",    b: "jL" },
     { id: "eUp",         a: "jL",       b: "swCorner" },
     { id: "eSw1",        a: "swCorner", b: "swMid" },
@@ -41,6 +73,29 @@ window.LinelightPuzzle = (function () {
     { id: "eLowL",       a: "redL",     b: "lowGate",  kind: "blueGate" },
     { id: "eLowM",       a: "lowGate",  b: "jLow",     kind: "greenPad" },
     { id: "eLowR",       a: "jLow",     b: "padR",     kind: "greenPad" },
+
+    // Secret Leftward Purple Connector!
+    { id: "eSecretPortal", a: "sEntry", b: "start", kind: "secretPortal" },
+
+    // Secret Left Room (-760 .. 0)
+    { id: "seEntry",    a: "sJ1",        b: "sEntry" },
+    { id: "seMagUp",    a: "sJ1",        b: "sMagC" },
+    { id: "seMag1",     a: "sMagSw",     b: "sMagC" },
+    { id: "seMag2",     a: "sMagTip",    b: "sMagSw" },
+    { id: "seMagBr",    a: "sJ2",        b: "sJ1",      kind: "sMagBridge" },
+    { id: "seBlueUp",   a: "sJ2",        b: "sBlueC" },
+    { id: "seBlue1",    a: "sBlueSw",    b: "sBlueC" },
+    { id: "seBlue2",    a: "sKeyBr",     b: "sBlueSw" },
+    { id: "seKeyBr",    a: "sKL1",       b: "sKeyBr",   kind: "sKeyBridge" },
+    { id: "seLoopTop",  a: "sKL2",       b: "sKL1" },
+    { id: "seLoopL1",   a: "sKL2",       b: "sKeyNode" },
+    { id: "seLoopL2",   a: "sKeyNode",   b: "sKL3" },
+    { id: "seLoopBot",  a: "sKL3",       b: "sKL4" },
+    { id: "seLoopR",    a: "sKL1",       b: "sKL4" },
+    { id: "seBlueBr",   a: "sJ3",        b: "sJ2",      kind: "sBlueBridge" },
+    { id: "seToKeyG",   a: "sKeyGate",   b: "sJ3" },
+    { id: "seKeyG",     a: "sGreenGate", b: "sKeyGate", kind: "sKeyGate" },
+    { id: "seGoal",     a: "sGoal",      b: "sGreenGate", kind: "sGreenGate" },
   ];
 
   const EDGE_MAP = Object.fromEntries(EDGES.map((e) => [e.id, e]));
@@ -51,25 +106,34 @@ window.LinelightPuzzle = (function () {
     e.dy = (B.y - A.y) / e.len;
   }
 
-  // Exact official Linelight World-1 dark teal-navy & Dawn warm-parchment palettes
   const THEMES = {
     dawn: {
       bg0: "#f5efe5",
       bg1: "#ede6dc",
       bg2: "#e3eceb",
+      secBg0: "#eae4f2",
+      secBg1: "#e6e2ee",
+      secBg2: "#dde6ec",
       vignette: "rgba(95, 86, 76, 0.08)",
       dust: "rgba(110, 124, 140, ",
       track: "rgba(72, 86, 104, 0.36)",
       trackLit: "rgba(62, 138, 154, 0.45)",
       ghost: "rgba(56, 142, 204, 0.28)",
+      purple: "#8f5cd6",
+      purpleGlow: "rgba(143, 92, 214, 0.45)",
       blue: "#2288cc",
       blueCore: "#52b4f2",
       blueGlow: "rgba(34, 136, 204, 0.55)",
+      mag: "#c9468c",
+      magCore: "#ea78b5",
+      magGlow: "rgba(201, 70, 140, 0.52)",
       green: "#2f9f68",
       greenCore: "#49cb89",
       greenGlow: "rgba(47, 159, 104, 0.48)",
       redCore: "#e44c4c",
       redGlow: "rgba(228, 76, 76, 0.58)",
+      orangeCore: "#ea8528",
+      orangeGlow: "rgba(234, 133, 40, 0.58)",
       playerAura: "rgba(68, 156, 174, 0.22)",
       playerHalo: "#2f899c",
       playerCore: "#ffffff",
@@ -83,19 +147,29 @@ window.LinelightPuzzle = (function () {
       bg0: "#0e1522",
       bg1: "#142233",
       bg2: "#0d1624",
+      secBg0: "#141026",
+      secBg1: "#1b1634",
+      secBg2: "#101728",
       vignette: "rgba(4, 8, 16, 0.48)",
       dust: "rgba(195, 222, 245, ",
       track: "rgba(176, 204, 226, 0.34)",
       trackLit: "rgba(195, 232, 255, 0.62)",
       ghost: "rgba(92, 203, 255, 0.24)",
+      purple: "#c08cff",
+      purpleGlow: "rgba(182, 122, 255, 0.72)",
       blue: "#50beff",
       blueCore: "#8ce0ff",
       blueGlow: "rgba(80, 190, 255, 0.72)",
+      mag: "#f268b3",
+      magCore: "#ff9ed4",
+      magGlow: "rgba(242, 104, 179, 0.72)",
       green: "#47e37b",
       greenCore: "#9affba",
       greenGlow: "rgba(71, 227, 123, 0.65)",
       redCore: "#ff6b6b",
       redGlow: "rgba(255, 58, 72, 0.85)",
+      orangeCore: "#ffa242",
+      orangeGlow: "rgba(255, 152, 46, 0.82)",
       playerAura: "rgba(195, 235, 255, 0.22)",
       playerHalo: "#b8ecff",
       playerCore: "#ffffff",
@@ -107,7 +181,7 @@ window.LinelightPuzzle = (function () {
     },
   };
 
-  const DUST = Array.from({ length: 28 }, (_, i) => ({
+  const DUST = Array.from({ length: 34 }, (_, i) => ({
     x: (i * 97 + 41) % W,
     y: (i * 61 + 29) % H,
     r: 0.75 + (i % 3) * 0.45,
@@ -120,34 +194,72 @@ window.LinelightPuzzle = (function () {
   let rafId = null;
   let lastTs = 0;
 
-  // Underdamped spring physics for organic Linelight motion!
-  let blueState = 0; // 0 = Upper Bridge IN place & Lower Gate CLOSED; 1 = Upper Bridge SLID DOWN & Lower Gate SLID OPEN
+  // Camera smooth pan (0 = Main Room, -760 = Secret Left Room)
+  let camX = 0;
+  let targetCamX = 0;
+
+  // ---- Main Room State ----
+  let blueState = 0;
   let blueSpring = { pos: 0, vel: 0 };
   let greenOpen = false;
   let greenSpring = { pos: 0, vel: 0 };
   let switchArmed = true;
   let switchPop = 0;
-
-  // Player topological head + flexible ribbon + fading phosphor wake
-  let pEdge = "eEntry";
-  let pT = 0.42;
-  let pSpeed = 0;
-  let pTrail = [];
-  let wakePts = []; // { x, y, life }
-  let sparks = [];  // dissolve / victory sparkles
-
-  // Red enemy on bottom rail y = 248
   let redX = 215;
   let redDir = 1;
   const RED_SPEED = 94;
   const RED_HALF = 14;
 
+  // ---- Hidden Leftward Secret Trigger & State ----
+  let secretUnlocked = false;
+  let secretGrowT = 0; // 0..1 purple track reveal animation
+  let secretSolved = false;
+  let secretSolveAnim = 0;
+  let dHoldTime = 0;
+  let leftWallHoldTime = 0;
+
+  let sMagState = 0;
+  let sMagSpring = { pos: 0, vel: 0 };
+  let sMagArmed = true;
+  let sMagPop = 0;
+
+  let sBlueState = 0;
+  let sBlueSpring = { pos: 0, vel: 0 };
+  let sBlueArmed = true;
+  let sBluePop = 0;
+
+  let sHasKey = false;
+  let sKeyUnlocked = false;
+  let sKeyGateSpring = { pos: 0, vel: 0 };
+
+  let sGreenOpen = false;
+  let sGreenSpring = { pos: 0, vel: 0 };
+
+  // Orange Sync Enemy on lower secret track (y = 252): moves ONLY when player moves!
+  let sOrangeX = -230;
+  let sOrangeDir = -1;
+  const ORANGE_HALF = 13;
+
+  // Red Patrol circling upper-left Key Loop (perimeter 316px: top 110, right 48, bot 110, left 48)
+  let sLoopDist = 0;
+  const LOOP_PERIM = 110 + 48 + 110 + 48;
+  const LOOP_SPEED = 84;
+
+  // ---- Player Dash ----
+  let pEdge = "eEntry";
+  let pT = 0.42;
+  let pSpeed = 0;
+  let pTrail = [];
+  let wakePts = [];
+  let sparks = [];
+
   let solved = false;
   let solveAnim = 0;
   let respawnPause = 0;
   let onSolveCb = null;
+  let onSecretSolveCb = null;
 
-  const keys = { up: false, down: false, left: false, right: false };
+  const keys = { up: false, down: false, left: false, right: false, rawD: false };
   let lastKeyAxis = "x";
   let pointerWaypoints = [];
   let isDragging = false;
@@ -156,7 +268,7 @@ window.LinelightPuzzle = (function () {
     return document.documentElement.getAttribute("data-theme") === "dusk" ? THEMES.dusk : THEMES.dawn;
   }
 
-  function stepSpring(sp, target, dt, stiffness = 170, damping = 16) {
+  function stepSpring(sp, target, dt, stiffness = 175, damping = 15) {
     const force = (target - sp.pos) * stiffness;
     sp.vel = (sp.vel + force * dt) * Math.exp(-damping * dt);
     sp.pos += sp.vel * dt;
@@ -172,6 +284,10 @@ window.LinelightPuzzle = (function () {
     return { x: A.x + (B.x - A.x) * pT, y: A.y + (B.y - A.y) * pT };
   }
 
+  function inSecretRoom() {
+    return headPos().x < 0;
+  }
+
   function currentRibbonLen() {
     return BASE_RIBBON + (pSpeed / PLAYER_MAX_SPEED) * MAX_STRETCH;
   }
@@ -180,6 +296,12 @@ window.LinelightPuzzle = (function () {
     if (edge.kind === "blueBridge") return blueState === 0;
     if (edge.kind === "blueGate") return blueState === 1;
     if (edge.kind === "greenGate") return greenOpen;
+    if (edge.kind === "secretPortal") return secretUnlocked;
+    if (edge.kind === "sMagBridge") return sMagState === 0;
+    if (edge.kind === "sBlueBridge") return sBlueState === 0;
+    if (edge.kind === "sKeyBridge") return sBlueState === 1;
+    if (edge.kind === "sKeyGate") return sKeyUnlocked || sHasKey;
+    if (edge.kind === "sGreenGate") return sGreenOpen;
     return true;
   }
 
@@ -191,9 +313,11 @@ window.LinelightPuzzle = (function () {
     return true;
   }
 
-  function initTrailAtStart() {
+  function initTrailAt(edgeId, tVal) {
+    pEdge = edgeId;
+    pT = tVal;
     const pos = headPos();
-    const tailX = Math.max(NODES.start.x, pos.x - BASE_RIBBON);
+    const tailX = pos.x < 0 ? pos.x + BASE_RIBBON * 0.7 : Math.max(NODES.start.x, pos.x - BASE_RIBBON);
     pTrail = [
       { x: tailX, y: pos.y },
       { x: (tailX + pos.x) * 0.5, y: pos.y },
@@ -224,7 +348,7 @@ window.LinelightPuzzle = (function () {
     if (!last || Math.hypot(x - last.x, y - last.y) > 0.35) {
       pTrail.push({ x, y });
       wakePts.push({ x, y, life: 1 });
-      if (wakePts.length > 48) wakePts.shift();
+      if (wakePts.length > 50) wakePts.shift();
     }
     trimTrailTo(currentRibbonLen());
   }
@@ -257,6 +381,16 @@ window.LinelightPuzzle = (function () {
     }
   }
 
+  function unlockSecretBranch() {
+    if (secretUnlocked) return;
+    secretUnlocked = true;
+    secretGrowT = 0.01;
+    const th = getTheme();
+    spawnSparks(NODES.start.x, NODES.start.y, th.purple, 22);
+    window.ChimeAudio.secretReveal();
+    setFeedback("✦ 左侧出现了隐藏紫轨！向左滑动探索秘密关卡");
+  }
+
   function advancePlayer(dirX, dirY, dt, preferTurnAxis = false) {
     const e = EDGE_MAP[pEdge];
     const dot = dirX * e.dx + dirY * e.dy;
@@ -286,18 +420,20 @@ window.LinelightPuzzle = (function () {
       if (Math.abs(dot) > 0.12) moveSign = dot > 0 ? 1 : -1;
       else {
         pSpeed *= Math.exp(-16 * dt);
-        return false;
+        return 0;
       }
     }
 
     pSpeed = Math.min(PLAYER_MAX_SPEED, pSpeed + 2200 * dt);
     let remaining = pSpeed * dt;
+    let movedDist = 0;
 
     while (remaining > 0.01) {
       const curE = EDGE_MAP[pEdge];
       const nextT = pT + (moveSign * remaining) / curE.len;
 
       if (nextT >= 0 && nextT <= 1) {
+        movedDist += remaining;
         pT = nextT;
         const pos = headPos();
         pushTrailPoint(pos.x, pos.y);
@@ -305,6 +441,7 @@ window.LinelightPuzzle = (function () {
       } else {
         const hitNode = nextT < 0 ? curE.a : curE.b;
         const used = (nextT < 0 ? pT : 1 - pT) * curE.len;
+        movedDist += used;
         pT = nextT < 0 ? 0 : 1;
         const jPos = headPos();
         pushTrailPoint(jPos.x, jPos.y);
@@ -336,7 +473,7 @@ window.LinelightPuzzle = (function () {
         }
       }
     }
-    return true;
+    return movedDist;
   }
 
   function computePointerWaypoints(tx, ty) {
@@ -413,7 +550,7 @@ window.LinelightPuzzle = (function () {
     if (!pointerWaypoints.length) {
       pSpeed *= Math.exp(-16 * dt);
       trimTrailTo(currentRibbonLen());
-      return;
+      return 0;
     }
     const wp = pointerWaypoints[0];
     const hp = headPos();
@@ -422,36 +559,67 @@ window.LinelightPuzzle = (function () {
     const d = Math.hypot(dx, dy);
     if (d < 3.4) {
       pointerWaypoints.shift();
-      return;
+      return 0;
     }
     const moved = advancePlayer(dx / d, dy / d, dt, false);
-    if (!moved) pointerWaypoints = [];
+    if (moved <= 0.001) pointerWaypoints = [];
+    return moved;
   }
 
   function toggleBlueSwitch() {
     blueState = blueState === 0 ? 1 : 0;
     switchPop = 1;
     window.ChimeAudio.linelightSwitch(blueState === 1);
-    const th = getTheme();
-    spawnSparks(NODES.swMid.x, NODES.swMid.y, th.blueCore, 10);
-
+    spawnSparks(NODES.swMid.x, NODES.swMid.y, getTheme().blueCore, 10);
     if (blueState === 0 && Math.abs(redX - NODES.lowGate.x) < RED_HALF + 10) {
       redX = redX >= NODES.lowGate.x - 10 ? NODES.lowGate.x + RED_HALF + 6 : NODES.lowGate.x - RED_HALF - 6;
     }
   }
 
-  function triggerDissolve() {
+  function toggleSecretMagSwitch() {
+    sMagState = sMagState === 0 ? 1 : 0;
+    sMagPop = 1;
+    window.ChimeAudio.linelightSwitch(sMagState === 1);
+    spawnSparks(NODES.sMagSw.x, NODES.sMagSw.y, getTheme().magCore, 10);
+    if (sMagState === 0 && Math.abs(sOrangeX - NODES.sLowMagG.x) < ORANGE_HALF + 10) {
+      sOrangeX = sOrangeX < NODES.sLowMagG.x ? NODES.sLowMagG.x - ORANGE_HALF - 6 : NODES.sLowMagG.x + ORANGE_HALF + 6;
+    }
+  }
+
+  function toggleSecretBlueSwitch() {
+    sBlueState = sBlueState === 0 ? 1 : 0;
+    sBluePop = 1;
+    window.ChimeAudio.linelightSwitch(sBlueState === 1);
+    spawnSparks(NODES.sBlueSw.x, NODES.sBlueSw.y, getTheme().blueCore, 10);
+    if (sBlueState === 0 && Math.abs(sOrangeX - NODES.sLowBlueG.x) < ORANGE_HALF + 10) {
+      sOrangeX = sOrangeX < NODES.sLowBlueG.x ? NODES.sLowBlueG.x - ORANGE_HALF - 6 : NODES.sLowBlueG.x + ORANGE_HALF + 6;
+    }
+  }
+
+  function getLoopPos(dist) {
+    const d = ((dist % LOOP_PERIM) + LOOP_PERIM) % LOOP_PERIM;
+    // Clockwise around (-605,64) -> (-495,64) -> (-495,112) -> (-605,112)
+    if (d < 110) return { x: -605 + d, y: 64 };
+    if (d < 158) return { x: -495, y: 64 + (d - 110) };
+    if (d < 268) return { x: -495 - (d - 158), y: 112 };
+    return { x: -605, y: 112 - (d - 268) };
+  }
+
+  function triggerDissolve(secretRespawn = false) {
     const pos = headPos();
     const th = getTheme();
     spawnSparks(pos.x, pos.y, th.redCore, 18);
     spawnSparks(pos.x, pos.y, "#ffffff", 10);
     respawnPause = 0.28;
-    pEdge = "eEntry";
-    pT = 0.42;
     pSpeed = 0;
     pointerWaypoints = [];
     wakePts = [];
-    initTrailAtStart();
+    if (secretRespawn) {
+      if (!sKeyUnlocked) sHasKey = false; // Authentic Linelight: key resets if hit before unlocking!
+      initTrailAt("seEntry", 0.85);
+    } else {
+      initTrailAt("eEntry", 0.42);
+    }
     window.ChimeAudio.softError();
   }
 
@@ -471,47 +639,82 @@ window.LinelightPuzzle = (function () {
       if (s.life <= 0) sparks.splice(i, 1);
     }
 
+    // Smooth camera pan between Main Room (0) and Secret Left Room (-760)!
+    targetCamX = inSecretRoom() ? -W : 0;
+    camX += (targetCamX - camX) * Math.min(1, dt * 6.5);
+
     stepSpring(blueSpring, blueState === 1 ? 1 : 0, dt, 180, 14);
     stepSpring(greenSpring, greenOpen ? 1 : 0, dt, 210, 16);
+    stepSpring(sMagSpring, sMagState === 1 ? 1 : 0, dt, 180, 14);
+    stepSpring(sBlueSpring, sBlueState === 1 ? 1 : 0, dt, 180, 14);
+    stepSpring(sKeyGateSpring, sKeyUnlocked ? 1 : 0, dt, 200, 15);
+    stepSpring(sGreenSpring, sGreenOpen ? 1 : 0, dt, 210, 16);
+
     if (switchPop > 0) switchPop = Math.max(0, switchPop - dt * 2.5);
+    if (sMagPop > 0) sMagPop = Math.max(0, sMagPop - dt * 2.5);
+    if (sBluePop > 0) sBluePop = Math.max(0, sBluePop - dt * 2.5);
     if (respawnPause > 0) respawnPause = Math.max(0, respawnPause - dt);
     if (solved && solveAnim < 1) solveAnim = Math.min(1, solveAnim + dt * 1.2);
+    if (secretSolved && secretSolveAnim < 1) secretSolveAnim = Math.min(1, secretSolveAnim + dt * 1.2);
+    if (secretUnlocked && secretGrowT < 1) secretGrowT = Math.min(1, secretGrowT + dt * 2.2);
 
-    // Red patrol
+    // ---- Main Room Red Patrol (NEVER PAUSES AFTER SOLVING!!) ----
     const minLeft = NODES.redL.x + RED_HALF + 3;
     const maxRight = NODES.padR.x - RED_HALF - 3;
     const gateLeftLimit = NODES.lowGate.x - RED_HALF - 5;
     const gateRightLimit = NODES.lowGate.x + RED_HALF + 5;
 
-    if (!solved) {
-      redX += redDir * RED_SPEED * dt;
-      if (blueState === 0) {
-        if (redX < NODES.lowGate.x) {
-          if (redX <= minLeft) { redX = minLeft; redDir = 1; }
-          if (redX >= gateLeftLimit) { redX = gateLeftLimit; redDir = -1; }
-        } else {
-          if (redX <= gateRightLimit) { redX = gateRightLimit; redDir = 1; }
-          if (redX >= maxRight) { redX = maxRight; redDir = -1; }
-        }
-      } else {
+    redX += redDir * RED_SPEED * dt;
+    if (blueState === 0) {
+      if (redX < NODES.lowGate.x) {
         if (redX <= minLeft) { redX = minLeft; redDir = 1; }
+        if (redX >= gateLeftLimit) { redX = gateLeftLimit; redDir = -1; }
+      } else {
+        if (redX <= gateRightLimit) { redX = gateRightLimit; redDir = 1; }
         if (redX >= maxRight) { redX = maxRight; redDir = -1; }
+      }
+    } else {
+      if (redX <= minLeft) { redX = minLeft; redDir = 1; }
+      if (redX >= maxRight) { redX = maxRight; redDir = -1; }
+    }
+
+    // ---- Secret Room Red Patrol on Upper-Left Key Loop ----
+    sLoopDist = (sLoopDist + LOOP_SPEED * dt) % LOOP_PERIM;
+
+    // ---- Hidden Leftward Secret Trigger: Hold D >= 0.8s (or push A/Left at start >= 0.8s)! ----
+    if (!secretUnlocked) {
+      if (keys.rawD) {
+        dHoldTime += dt;
+        if (dHoldTime >= 0.8) unlockSecretBranch();
+      } else {
+        dHoldTime = 0;
+      }
+
+      const hpNow = headPos();
+      if (keys.left && hpNow.x <= NODES.start.x + 2) {
+        leftWallHoldTime += dt;
+        if (leftWallHoldTime >= 0.8) unlockSecretBranch();
+      } else {
+        leftWallHoldTime = 0;
       }
     }
 
-    if (!solved && respawnPause <= 0) {
+    // ---- Player Movement (ALWAYS LIVE EVEN AFTER SOLVING — NEVER PAUSES!!) ----
+    let playerMovedDist = 0;
+    if (respawnPause <= 0) {
       const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       const ky = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
       if (kx !== 0 || ky !== 0) {
         pointerWaypoints = [];
         const len = Math.hypot(kx, ky);
-        advancePlayer(kx / len, ky / len, dt, true);
+        playerMovedDist = advancePlayer(kx / len, ky / len, dt, true);
       } else {
-        stepPointerWaypoints(dt);
+        playerMovedDist = stepPointerWaypoints(dt);
       }
 
       const hp = headPos();
 
+      // ---- Main Room Triggers ----
       const dSw = Math.hypot(hp.x - NODES.swMid.x, hp.y - NODES.swMid.y);
       if (dSw < 12 && switchArmed) {
         switchArmed = false;
@@ -520,7 +723,6 @@ window.LinelightPuzzle = (function () {
         switchArmed = true;
       }
 
-      // Authentic compact Green Pressure Bracket [400..438] (same scale as official 3-pietCjA / 4-IcCy0D6!)
       const redOnPad = redX + RED_HALF > 400 && redX - RED_HALF < 438;
       const playerOnPad = pTrail.some((pt) => Math.abs(pt.y - 248) < 4 && pt.x >= 398 && pt.x <= 440);
       const nextGreen = redOnPad || playerOnPad;
@@ -529,23 +731,93 @@ window.LinelightPuzzle = (function () {
         if (greenOpen && !redOnPad && playerOnPad) window.ChimeAudio.tap(6);
       }
 
-      const hitRed = pTrail.some((pt) => Math.abs(pt.y - 248) < 5 && Math.abs(pt.x - redX) < RED_HALF + 3);
-      if (hitRed) triggerDissolve();
+      const hitRedMain = pTrail.some((pt) => Math.abs(pt.y - 248) < 5 && Math.abs(pt.x - redX) < RED_HALF + 3);
+      if (hitRedMain) triggerDissolve(false);
 
-      if (Math.hypot(hp.x - NODES.goal.x, hp.y - NODES.goal.y) < 12) {
+      if (!solved && Math.hypot(hp.x - NODES.goal.x, hp.y - NODES.goal.y) < 13) {
         solved = true;
-        pEdge = "eGoal";
-        pT = 1;
-        pointerWaypoints = [];
         spawnSparks(NODES.goal.x, NODES.goal.y, getTheme().goldCore, 24);
-        setFeedback("✦ 已通关");
+        setFeedback("✦ 已通关 · 仍可自由探索光轨");
         if (onSolveCb) onSolveCb();
+      }
+
+      // ---- Secret Room Triggers (Orange Sync Enemy + Switches + Key + Red Patrol + Secret Star!) ----
+      if (inSecretRoom() && playerMovedDist > 0.05) {
+        // Authentic World-2 Orange Enemy: moves ONLY when Dash moves!
+        sOrangeX += sOrangeDir * playerMovedDist * 0.92;
+        const oMinL = NODES.sLowL.x + ORANGE_HALF + 3;
+        const oMaxR = NODES.sLowR.x - ORANGE_HALF - 3;
+        const bgL = NODES.sLowBlueG.x - ORANGE_HALF - 5;
+        const bgR = NODES.sLowBlueG.x + ORANGE_HALF + 5;
+        const mgL = NODES.sLowMagG.x - ORANGE_HALF - 5;
+        const mgR = NODES.sLowMagG.x + ORANGE_HALF + 5;
+
+        // Bounce against outer walls & any closed gate
+        if (sOrangeX <= oMinL) { sOrangeX = oMinL; sOrangeDir = 1; }
+        if (sOrangeX >= oMaxR) { sOrangeX = oMaxR; sOrangeDir = -1; }
+        if (sMagState === 0) {
+          if (sOrangeX > NODES.sLowMagG.x && sOrangeX < mgR) { sOrangeX = mgR; sOrangeDir = 1; }
+          else if (sOrangeX <= NODES.sLowMagG.x && sOrangeX > mgL) { sOrangeX = mgL; sOrangeDir = -1; }
+        }
+        if (sBlueState === 0) {
+          if (sOrangeX > NODES.sLowBlueG.x && sOrangeX < bgR) { sOrangeX = bgR; sOrangeDir = 1; }
+          else if (sOrangeX <= NODES.sLowBlueG.x && sOrangeX > bgL) { sOrangeX = bgL; sOrangeDir = -1; }
+        }
+      }
+
+      // Secret Magenta Switch
+      const dSMag = Math.hypot(hp.x - NODES.sMagSw.x, hp.y - NODES.sMagSw.y);
+      if (dSMag < 12 && sMagArmed) {
+        sMagArmed = false;
+        toggleSecretMagSwitch();
+      } else if (dSMag > 24) {
+        sMagArmed = true;
+      }
+
+      // Secret Blue Switch
+      const dSBlue = Math.hypot(hp.x - NODES.sBlueSw.x, hp.y - NODES.sBlueSw.y);
+      if (dSBlue < 12 && sBlueArmed) {
+        sBlueArmed = false;
+        toggleSecretBlueSwitch();
+      } else if (dSBlue > 24) {
+        sBlueArmed = true;
+      }
+
+      // Golden Key pickup & Keyhole Gate unlock
+      if (!sHasKey && !sKeyUnlocked && Math.hypot(hp.x - NODES.sKeyNode.x, hp.y - NODES.sKeyNode.y) < 14) {
+        sHasKey = true;
+        spawnSparks(NODES.sKeyNode.x, NODES.sKeyNode.y, getTheme().goldCore, 18);
+        window.ChimeAudio.keyPickup();
+      }
+      if (sHasKey && !sKeyUnlocked && Math.hypot(hp.x - NODES.sKeyGate.x, hp.y - NODES.sKeyGate.y) < 18) {
+        sKeyUnlocked = true;
+        sHasKey = false;
+        spawnSparks(NODES.sKeyGate.x, NODES.sKeyGate.y, getTheme().goldCore, 18);
+        window.ChimeAudio.gem();
+      }
+
+      // Secret Emerald Pressure Bracket [-552 .. -480]
+      sGreenOpen = sOrangeX + ORANGE_HALF > -552 && sOrangeX - ORANGE_HALF < -480;
+
+      // Secret Upper-Left Red Patrol collision
+      if (inSecretRoom()) {
+        const rp = getLoopPos(sLoopDist);
+        const hitLoopRed = pTrail.some((pt) => Math.hypot(pt.x - rp.x, pt.y - rp.y) < 13);
+        if (hitLoopRed) triggerDissolve(true);
+      }
+
+      // Secret Emerald Star Victory! (Also NEVER pauses!)
+      if (!secretSolved && Math.hypot(hp.x - NODES.sGoal.x, hp.y - NODES.sGoal.y) < 14) {
+        secretSolved = true;
+        spawnSparks(NODES.sGoal.x, NODES.sGoal.y, getTheme().greenCore, 28);
+        window.ChimeAudio.turtle();
+        setFeedback("✦ 隐藏翡翠星已收集！向右滑可随时返回主轨道");
+        if (onSecretSolveCb) onSecretSolveCb();
       }
     }
   }
 
-  // Draw crisp 1.5px hairline path with authentic Linelight 45° chamfered corners!
-  function drawChamferedSegment(ax, ay, bx, by, style, width = 1.5, dash = null) {
+  function drawSeg(ax, ay, bx, by, style, width = 1.5, dash = null) {
     ctx.save();
     if (dash) ctx.setLineDash(dash);
     ctx.strokeStyle = style;
@@ -558,7 +830,6 @@ window.LinelightPuzzle = (function () {
     ctx.restore();
   }
 
-  // Draw authentic Linelight Double-Cap Dumbbell Toggle Switch (◓─◒ from official screenshot!)
   function drawLinelightSwitch(x, y, color, glow, pop) {
     ctx.save();
     ctx.translate(x, y);
@@ -580,34 +851,28 @@ window.LinelightPuzzle = (function () {
     ctx.lineWidth = 1.65;
     ctx.lineCap = "round";
 
-    // Vertical connecting stem across the track
     ctx.beginPath();
     ctx.moveTo(0, -spread);
     ctx.lineTo(0, spread);
     ctx.stroke();
 
-    // Top dome cap (convex upward)
     ctx.beginPath();
     ctx.arc(0, -spread, 3.8, Math.PI, 0, false);
     ctx.closePath();
     ctx.stroke();
 
-    // Bottom dome cap (convex downward)
     ctx.beginPath();
     ctx.arc(0, spread, 3.8, 0, Math.PI, false);
     ctx.closePath();
     ctx.stroke();
-
     ctx.restore();
   }
 
-  // Draw authentic Linelight Double-Bar Pressure Patch (═ from 4-IcCy0D6.jpg!)
   function drawPressurePatch(x1, x2, y, activeFrac, th) {
     ctx.save();
     const cx = (x1 + x2) / 2;
     const len = x2 - x1;
 
-    // Big soft emerald bloom halo when energized!
     if (activeFrac > 0.02) {
       const halo = ctx.createRadialGradient(cx, y, 4, cx, y, 64);
       halo.addColorStop(0, th.greenGlow);
@@ -618,7 +883,6 @@ window.LinelightPuzzle = (function () {
       ctx.globalAlpha = 1;
     }
 
-    // Hollow double neon bars flanking track -> fills solid neon bright when pressed!
     ctx.shadowColor = th.greenGlow;
     ctx.shadowBlur = 6 + activeFrac * 12;
     ctx.strokeStyle = activeFrac > 0.5 ? th.greenCore : th.green;
@@ -638,11 +902,9 @@ window.LinelightPuzzle = (function () {
     ctx.restore();
   }
 
-  // Draw authentic Linelight Vertical Rectangle Lock Gate with Lit Inner Pip (collapses cleanly into the line when open!)
-  function drawPipLockGate(x, y, openFrac, th) {
+  function drawPipLockGate(x, y, openFrac, th, isKeyhole = false) {
     ctx.save();
     ctx.translate(x, y);
-    // Pip lights up during 0..0.35, then rectangle cleanly collapses vertically flat onto the track (0.25..1)!
     const collapse = Math.max(0, (openFrac - 0.2) / 0.8);
     const scaleY = Math.max(0.02, 1 - collapse);
     const alpha = Math.max(0, 1 - collapse * 0.95);
@@ -653,19 +915,82 @@ window.LinelightPuzzle = (function () {
 
     ctx.globalAlpha = alpha;
     ctx.scale(1 + collapse * 0.35, scaleY);
-    ctx.shadowColor = th.greenGlow;
+    const strokeC = isKeyhole ? th.goldCore : openFrac > 0.25 ? th.greenCore : th.green;
+    ctx.shadowColor = isKeyhole ? th.goldGlow : th.greenGlow;
     ctx.shadowBlur = 8 + openFrac * 14;
-
-    // Dark-emerald filled rectangle with crisp neon-green border (verbatim from 3-pietCjA.jpg & 4-IcCy0D6.jpg!)
-    ctx.fillStyle = openFrac > 0.2 ? "rgba(71, 227, 123, 0.36)" : "rgba(38, 128, 72, 0.32)";
-    ctx.strokeStyle = openFrac > 0.25 ? th.greenCore : th.green;
+    ctx.fillStyle = isKeyhole ? "rgba(245, 184, 50, 0.22)" : openFrac > 0.2 ? "rgba(71, 227, 123, 0.36)" : "rgba(38, 128, 72, 0.32)";
+    ctx.strokeStyle = strokeC;
     ctx.lineWidth = 1.8;
     ctx.fillRect(-6, -18, 12, 36);
     ctx.strokeRect(-6, -18, 12, 36);
 
-    // Inner glowing square pip
-    ctx.fillStyle = openFrac > 0.15 ? th.greenCore : "rgba(71, 227, 123, 0.28)";
-    ctx.fillRect(-2.6, -2.8, 5.2, 5.6);
+    if (isKeyhole) {
+      ctx.fillStyle = th.goldCore;
+      ctx.beginPath();
+      ctx.arc(0, -3.5, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-1.8, -1);
+      ctx.lineTo(1.8, -1);
+      ctx.lineTo(2.4, 6.5);
+      ctx.lineTo(-2.4, 6.5);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = openFrac > 0.15 ? th.greenCore : "rgba(71, 227, 123, 0.28)";
+      ctx.fillRect(-2.6, -2.8, 5.2, 5.6);
+    }
+    ctx.restore();
+  }
+
+  function drawKeyIcon(x, y, th, pulse) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.shadowColor = th.goldGlow;
+    ctx.shadowBlur = 12 + pulse * 5;
+    ctx.strokeStyle = th.goldCore;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(-5, 0, 4.2, 0, Math.PI * 2);
+    ctx.moveTo(-0.8, 0);
+    ctx.lineTo(8.5, 0);
+    ctx.moveTo(5, 0);
+    ctx.lineTo(5, 3.8);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(8, 3.2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDiamondGoal(x, y, coreC, centerC, glowC, pulse, collected) {
+    ctx.save();
+    ctx.translate(x, y);
+    const gHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, (collected ? 26 : 34) + pulse * 5);
+    gHalo.addColorStop(0, glowC);
+    gHalo.addColorStop(1, "rgba(255, 201, 66, 0)");
+    ctx.fillStyle = gHalo;
+    ctx.fillRect(-42, -42, 84, 84);
+
+    ctx.shadowColor = glowC;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = coreC;
+    ctx.beginPath();
+    ctx.moveTo(0, -8.5);
+    ctx.lineTo(8.5, 0);
+    ctx.lineTo(0, 8.5);
+    ctx.lineTo(-8.5, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = centerC;
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.lineTo(4, 0);
+    ctx.lineTo(0, 4);
+    ctx.lineTo(-4, 0);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 
@@ -673,7 +998,6 @@ window.LinelightPuzzle = (function () {
     if (pts.length < 2) return;
     const head = pts[pts.length - 1];
 
-    // Huge dreamy ambient radial light cone around Dash / Red (Linelight's iconic atmosphere!)
     if (auraColor) {
       const rad = ctx.createRadialGradient(head.x, head.y, 2, head.x, head.y, 82);
       rad.addColorStop(0, auraColor);
@@ -715,12 +1039,13 @@ window.LinelightPuzzle = (function () {
     if (!ctx) return;
     const th = getTheme();
     const pulse = 0.5 + 0.5 * Math.sin(ts * 0.0036);
+    const secBlend = Math.min(1, Math.max(0, -camX / W));
 
-    // 1. Atmospheric background + subtle edge vignette
+    // 1. Background shifts smoothly into subtle twilight violet in the Secret Left Room!
     const bg = ctx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, th.bg0);
-    bg.addColorStop(0.5, th.bg1);
-    bg.addColorStop(1, th.bg2);
+    bg.addColorStop(0, secBlend > 0.5 ? th.secBg0 : th.bg0);
+    bg.addColorStop(0.5, secBlend > 0.5 ? th.secBg1 : th.bg1);
+    bg.addColorStop(1, secBlend > 0.5 ? th.secBg2 : th.bg2);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -730,7 +1055,6 @@ window.LinelightPuzzle = (function () {
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
 
-    // Drifting ambient dust
     for (const d of DUST) {
       const a = 0.08 + 0.14 * (0.5 + 0.5 * Math.sin(ts * 0.0017 + d.phase));
       ctx.fillStyle = `${th.dust}${a})`;
@@ -739,11 +1063,14 @@ window.LinelightPuzzle = (function () {
       ctx.fill();
     }
 
-    // 2. Ultra-delicate 1.5px Hairline Tracks (with 45° chamfered corner flair!)
+    // ---- WORLD SPACE (translated by -camX!) ----
+    ctx.save();
+    ctx.translate(-camX, 0);
+
     const trackColor = solved ? th.trackLit : th.track;
-    // Left entry & subtle chamfered lead-in
-    drawChamferedSegment(NODES.start.x, 148, NODES.jL.x, 148, trackColor, 1.5);
-    // Upper switch branch with crisp 45° bevel at swCorner
+
+    // ======== MAIN ROOM (0 .. 760) ========
+    drawSeg(NODES.start.x, 148, NODES.jL.x, 148, trackColor, 1.5);
     ctx.save();
     ctx.strokeStyle = trackColor;
     ctx.lineWidth = 1.5;
@@ -757,12 +1084,10 @@ window.LinelightPuzzle = (function () {
     ctx.stroke();
     ctx.restore();
 
-    // Right spine & lower rail
-    drawChamferedSegment(NODES.jR.x, 148, NODES.goal.x, 148, trackColor, 1.5);
-    drawChamferedSegment(NODES.jR.x, 148, NODES.jLow.x, 248, trackColor, 1.5);
-    drawChamferedSegment(NODES.redL.x, 248, NODES.padR.x, 248, trackColor, 1.5);
+    drawSeg(NODES.jR.x, 148, NODES.goal.x, 148, trackColor, 1.5);
+    drawSeg(NODES.jR.x, 148, NODES.jLow.x, 248, trackColor, 1.5);
+    drawSeg(NODES.redL.x, 248, NODES.padR.x, 248, trackColor, 1.5);
 
-    // Subtle start dot & end dots (separate subpath per dot!)
     ctx.fillStyle = trackColor;
     for (const [dx, dy, dr] of [
       [NODES.start.x, 148, 2.2],
@@ -775,12 +1100,47 @@ window.LinelightPuzzle = (function () {
       ctx.fill();
     }
 
-    // 3. Physically-Translating Blue Sliding Bridge (authentic Linelight parallel shift!)
-    const bridgeY = 148 + blueSpring.pos * 30; // smoothly glides down 30px to standby slot!
-    // Dashed ghost tracks in both slots (exactly like 2-UJWnjZw.jpg!)
-    drawChamferedSegment(NODES.jL.x + 4, 148, NODES.jR.x - 4, 148, th.ghost, 1.25, [4, 6]);
-    drawChamferedSegment(NODES.jL.x + 4, 178, NODES.jR.x - 4, 178, th.ghost, 1.25, [4, 6]);
+    // Hidden Leftward Purple Secret Track Connector!
+    if (secretUnlocked) {
+      const targetX = NODES.start.x - (NODES.start.x - NODES.sEntry.x) * secretGrowT;
+      ctx.save();
+      ctx.strokeStyle = th.purple;
+      ctx.shadowColor = th.purpleGlow;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 2.0;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(NODES.start.x, 148);
+      ctx.lineTo(targetX, 148);
+      ctx.stroke();
+      ctx.restore();
 
+      // Gentle directional whispers on portal edges
+      ctx.save();
+      ctx.fillStyle = th.purple;
+      ctx.globalAlpha = 0.55 + pulse * 0.4;
+      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.textAlign = "center";
+      if (camX > -W * 0.5) ctx.fillText("‹", 22, 141);
+      if (camX < -W * 0.5) ctx.fillText("›", -22, 141);
+      ctx.restore();
+    } else if (dHoldTime > 0.15 || leftWallHoldTime > 0.15) {
+      // Subtle mysterious violet resonance ring at start dot while holding D / Left!
+      const prog = Math.min(1, Math.max(dHoldTime, leftWallHoldTime) / 0.8);
+      ctx.save();
+      ctx.strokeStyle = th.purple;
+      ctx.globalAlpha = 0.35 + prog * 0.55;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(NODES.start.x, 148, 5 + prog * 11, 0, Math.PI * 2 * prog);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Main Room Blue Bridge + Gate + Switch + Green Bracket & Gate
+    const bridgeY = 148 + blueSpring.pos * 30;
+    drawSeg(NODES.jL.x + 4, 148, NODES.jR.x - 4, 148, th.ghost, 1.25, [4, 6]);
+    drawSeg(NODES.jL.x + 4, 178, NODES.jR.x - 4, 178, th.ghost, 1.25, [4, 6]);
     ctx.save();
     ctx.shadowColor = th.blueGlow;
     ctx.shadowBlur = 12;
@@ -793,7 +1153,6 @@ window.LinelightPuzzle = (function () {
     ctx.stroke();
     ctx.restore();
 
-    // 4. Lower Blue Sliding Gate Bar (slides smoothly downward out of track in State B!)
     const gateY = 248 + blueSpring.pos * 28;
     ctx.save();
     ctx.globalAlpha = Math.max(0.22, 1 - blueSpring.pos * 0.65);
@@ -808,17 +1167,180 @@ window.LinelightPuzzle = (function () {
     ctx.stroke();
     ctx.restore();
 
-    // 5. White-Only Boundary Thick Dash on Vertical Drop
-    drawChamferedSegment(425, 191, 425, 204, th.notch, 4.2);
-
-    // 6. Authentic Dumbbell Blue Switch (◓─◒)
+    drawSeg(425, 191, 425, 204, th.notch, 4.2);
     drawLinelightSwitch(NODES.swMid.x, NODES.swMid.y, th.blueCore, th.blueGlow, switchPop);
-
-    // 7. Authentic Compact Emerald Double-Bar Pressure Patch (═) & Vertical Pip Lock Gate
     drawPressurePatch(400, 438, 248, Math.max(0, Math.min(1, greenSpring.pos)), th);
     drawPipLockGate(NODES.gateNode.x, NODES.gateNode.y, Math.max(0, Math.min(1, greenSpring.pos)), th);
+    drawDiamondGoal(NODES.goal.x, NODES.goal.y, th.goldCore, th.goldCenter, th.goldGlow, pulse, solved);
 
-    // 8. Fading Luminous Phosphor Wake along visited track
+    drawStarRibbon(
+      [{ x: redX - RED_HALF, y: 248 }, { x: redX + RED_HALF, y: 248 }],
+      th.redCore, th.redGlow, 3.8, "rgba(255, 68, 76, 0.16)", "rgba(255, 68, 76, 0)"
+    );
+
+    // ======== SECRET LEFT ROOM (-760 .. 0) ========
+    if (secretUnlocked) {
+      const sTrack = secretSolved ? th.trackLit : th.track;
+      // Upper spine segments
+      drawSeg(NODES.sEntry.x, 148, NODES.sJ1.x, 148, sTrack, 1.5);
+      drawSeg(NODES.sJ3.x, 148, NODES.sGoal.x, 148, sTrack, 1.5);
+
+      // Magenta Switch upper branch (chamfered!)
+      ctx.save();
+      ctx.strokeStyle = sTrack;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(NODES.sJ1.x, 148);
+      ctx.lineTo(NODES.sMagC.x, NODES.sMagC.y + 8);
+      ctx.lineTo(NODES.sMagC.x - 8, NODES.sMagC.y);
+      ctx.lineTo(NODES.sMagTip.x, 64);
+      ctx.stroke();
+      ctx.restore();
+
+      // Blue Switch upper branch (chamfered!)
+      ctx.save();
+      ctx.strokeStyle = sTrack;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(NODES.sJ2.x, 148);
+      ctx.lineTo(NODES.sBlueC.x, NODES.sBlueC.y + 8);
+      ctx.lineTo(NODES.sBlueC.x - 8, NODES.sBlueC.y);
+      ctx.lineTo(NODES.sKeyBr.x, 64);
+      ctx.stroke();
+      ctx.restore();
+
+      // Upper-Left Red Patrol Key Loop
+      drawSeg(NODES.sKL1.x, 64, NODES.sKL2.x, 64, sTrack, 1.5);
+      drawSeg(NODES.sKL2.x, 64, NODES.sKL3.x, 112, sTrack, 1.5);
+      drawSeg(NODES.sKL3.x, 112, NODES.sKL4.x, 112, sTrack, 1.5);
+      drawSeg(NODES.sKL4.x, 112, NODES.sKL1.x, 64, sTrack, 1.5);
+
+      // Isolated Lower Orange Sync Track
+      drawSeg(NODES.sLowL.x, 252, NODES.sLowR.x, 252, sTrack, 1.5);
+
+      // Subtle room label
+      ctx.save();
+      ctx.fillStyle = th.purple;
+      ctx.globalAlpha = 0.55;
+      ctx.font = '600 10px "JetBrains Mono", monospace';
+      ctx.fillText("SECRET · SYNC & KEY", -734, 28);
+      ctx.restore();
+
+      // Magenta Sliding Bridge (sJ2..sJ1) & Lower Magenta Gate (sLowMagG)
+      const sMagBY = 148 + sMagSpring.pos * 28;
+      drawSeg(NODES.sJ2.x + 4, 148, NODES.sJ1.x - 4, 148, "rgba(242,104,179,0.24)", 1.25, [4, 6]);
+      drawSeg(NODES.sJ2.x + 4, 176, NODES.sJ1.x - 4, 176, "rgba(242,104,179,0.24)", 1.25, [4, 6]);
+      ctx.save();
+      ctx.shadowColor = th.magGlow;
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = th.magCore;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(NODES.sJ2.x + 2, sMagBY);
+      ctx.lineTo(NODES.sJ1.x - 2, sMagBY);
+      ctx.stroke();
+      ctx.restore();
+
+      const sMagGY = 252 + sMagSpring.pos * 28;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.22, 1 - sMagSpring.pos * 0.65);
+      ctx.shadowColor = th.magGlow;
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = th.magCore;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(NODES.sLowMagG.x, sMagGY - 11);
+      ctx.lineTo(NODES.sLowMagG.x, sMagGY + 11);
+      ctx.stroke();
+      ctx.restore();
+
+      // Blue Sliding Bridge (sJ3..sJ2), Blue Key Bridge (sKL1..sKeyBr), & Lower Blue Gate (sLowBlueG)
+      const sBlueBY = 148 + sBlueSpring.pos * 28;
+      drawSeg(NODES.sJ3.x + 4, 148, NODES.sJ2.x - 4, 148, th.ghost, 1.25, [4, 6]);
+      drawSeg(NODES.sJ3.x + 4, 176, NODES.sJ2.x - 4, 176, th.ghost, 1.25, [4, 6]);
+      ctx.save();
+      ctx.shadowColor = th.blueGlow;
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = th.blueCore;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(NODES.sJ3.x + 2, sBlueBY);
+      ctx.lineTo(NODES.sJ2.x - 2, sBlueBY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Upper Key Bridge (slides INTO y=64 when sBlueState === 1!)
+      const sKeyBY = 64 - (1 - sBlueSpring.pos) * 22;
+      drawSeg(NODES.sKL1.x + 3, 64, NODES.sKeyBr.x - 3, 64, th.ghost, 1.2, [3, 5]);
+      ctx.save();
+      ctx.globalAlpha = 0.35 + sBlueSpring.pos * 0.65;
+      ctx.shadowColor = th.blueGlow;
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = th.blueCore;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(NODES.sKL1.x + 2, sKeyBY);
+      ctx.lineTo(NODES.sKeyBr.x - 2, sKeyBY);
+      ctx.stroke();
+      ctx.restore();
+
+      const sBlueGY = 252 + sBlueSpring.pos * 28;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.22, 1 - sBlueSpring.pos * 0.65);
+      ctx.shadowColor = th.blueGlow;
+      ctx.shadowBlur = 10;
+      ctx.strokeStyle = th.blueCore;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(NODES.sLowBlueG.x, sBlueGY - 11);
+      ctx.lineTo(NODES.sLowBlueG.x, sBlueGY + 11);
+      ctx.stroke();
+      ctx.restore();
+
+      // Secret Dumbbell Switches
+      drawLinelightSwitch(NODES.sMagSw.x, NODES.sMagSw.y, th.magCore, th.magGlow, sMagPop);
+      drawLinelightSwitch(NODES.sBlueSw.x, NODES.sBlueSw.y, th.blueCore, th.blueGlow, sBluePop);
+
+      // Secret Green Pressure Bracket + Keyhole Gate + Green Pip Gate
+      drawPressurePatch(-550, -482, 252, Math.max(0, Math.min(1, sGreenSpring.pos)), th);
+      drawPipLockGate(NODES.sKeyGate.x, NODES.sKeyGate.y, Math.max(0, Math.min(1, sKeyGateSpring.pos)), th, true);
+      drawPipLockGate(NODES.sGreenGate.x, NODES.sGreenGate.y, Math.max(0, Math.min(1, sGreenSpring.pos)), th, false);
+
+      // Golden Key (either waiting on loop OR floating gently behind Dash!)
+      if (!sKeyUnlocked) {
+        if (sHasKey) {
+          const hp = headPos();
+          drawKeyIcon(hp.x, hp.y - 16, th, pulse);
+        } else {
+          drawKeyIcon(NODES.sKeyNode.x, NODES.sKeyNode.y, th, pulse);
+        }
+      }
+
+      // Secret Emerald Diamond Star!
+      drawDiamondGoal(NODES.sGoal.x, NODES.sGoal.y, th.greenCore, "#ffffff", th.greenGlow, pulse, secretSolved);
+
+      // Orange Synchronous Enemy on bottom secret rail!
+      drawStarRibbon(
+        [{ x: sOrangeX - ORANGE_HALF, y: 252 }, { x: sOrangeX + ORANGE_HALF, y: 252 }],
+        th.orangeCore, th.orangeGlow, 3.8, "rgba(255, 162, 66, 0.18)", "rgba(255, 162, 66, 0)"
+      );
+
+      // Upper-Left Loop Red Patrol!
+      const rp0 = getLoopPos(sLoopDist - 12);
+      const rp1 = getLoopPos(sLoopDist);
+      const rp2 = getLoopPos(sLoopDist + 12);
+      drawStarRibbon(
+        [rp0, rp1, rp2],
+        th.redCore, th.redGlow, 3.4, "rgba(255, 68, 76, 0.15)", "rgba(255, 68, 76, 0)"
+      );
+    }
+
+    // ---- Shared Wake, Player Dash, Sparks & Victory Ripples ----
     for (const wp of wakePts) {
       ctx.fillStyle = `${th.wake}${wp.life * 0.25})`;
       ctx.beginPath();
@@ -826,52 +1348,10 @@ window.LinelightPuzzle = (function () {
       ctx.fill();
     }
 
-    // 9. Authentic Golden Glowing Diamond Goal (◆ from official screenshot!)
-    ctx.save();
-    ctx.translate(NODES.goal.x, NODES.goal.y);
-    const gHalo = ctx.createRadialGradient(0, 0, 2, 0, 0, 34 + pulse * 5);
-    gHalo.addColorStop(0, th.goldGlow);
-    gHalo.addColorStop(1, "rgba(255, 201, 66, 0)");
-    ctx.fillStyle = gHalo;
-    ctx.fillRect(-42, -42, 84, 84);
-
-    ctx.shadowColor = th.goldGlow;
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = th.goldCore;
-    ctx.beginPath();
-    ctx.moveTo(0, -8.5);
-    ctx.lineTo(8.5, 0);
-    ctx.lineTo(0, 8.5);
-    ctx.lineTo(-8.5, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = th.goldCenter;
-    ctx.beginPath();
-    ctx.moveTo(0, -4);
-    ctx.lineTo(4, 0);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-4, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // 10. Red Enemy Light
-    drawStarRibbon(
-      [{ x: redX - RED_HALF, y: 248 }, { x: redX + RED_HALF, y: 248 }],
-      th.redCore,
-      th.redGlow,
-      3.8,
-      "rgba(255, 68, 76, 0.16)",
-      "rgba(255, 68, 76, 0)"
-    );
-
-    // 11. Player Dash (Short Intense Star Ribbon + Huge Soft Lantern Halo!)
     if (respawnPause <= 0.12) {
       drawStarRibbon(pTrail, th.playerCore, th.playerHalo, 3.8, th.playerAura, "rgba(140, 220, 240, 0)");
     }
 
-    // 12. Starlight Sparks (on toggle, dissolve, victory)
     for (const s of sparks) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, s.life);
@@ -894,6 +1374,18 @@ window.LinelightPuzzle = (function () {
       ctx.stroke();
       ctx.restore();
     }
+    if (secretSolved && secretSolveAnim < 1) {
+      ctx.save();
+      ctx.strokeStyle = th.greenCore;
+      ctx.globalAlpha = (1 - secretSolveAnim) * 0.85;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(NODES.sGoal.x, NODES.sGoal.y, 12 + secretSolveAnim * 135, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
   }
 
   function loop(ts) {
@@ -908,27 +1400,49 @@ window.LinelightPuzzle = (function () {
   function canvasPoint(evt) {
     const rect = canvas.getBoundingClientRect();
     return {
-      x: ((evt.clientX - rect.left) / rect.width) * W,
+      x: ((evt.clientX - rect.left) / rect.width) * W + camX,
       y: ((evt.clientY - rect.top) / rect.height) * H,
     };
   }
 
-  function reset() {
+  function reset(alsoResetSecret = false) {
     blueState = 0;
     blueSpring = { pos: 0, vel: 0 };
     greenOpen = false;
     greenSpring = { pos: 0, vel: 0 };
     switchArmed = true;
-    pEdge = "eEntry";
-    pT = 0.42;
-    pSpeed = 0;
     redX = 215;
     redDir = 1;
     solved = false;
     solveAnim = 0;
+
+    sMagState = 0;
+    sMagSpring = { pos: 0, vel: 0 };
+    sBlueState = 0;
+    sBlueSpring = { pos: 0, vel: 0 };
+    sHasKey = false;
+    sKeyUnlocked = false;
+    sKeyGateSpring = { pos: 0, vel: 0 };
+    sGreenOpen = false;
+    sGreenSpring = { pos: 0, vel: 0 };
+    sOrangeX = -230;
+    sOrangeDir = -1;
+
+    if (alsoResetSecret) {
+      secretUnlocked = false;
+      secretGrowT = 0;
+      secretSolved = false;
+      secretSolveAnim = 0;
+      dHoldTime = 0;
+      leftWallHoldTime = 0;
+    }
+
+    pSpeed = 0;
     pointerWaypoints = [];
     wakePts = [];
-    initTrailAtStart();
+    camX = 0;
+    targetCamX = 0;
+    initTrailAt("eEntry", 0.42);
     setFeedback("方向键 / WASD 或直接点击拖曳轨道");
   }
 
@@ -938,21 +1452,24 @@ window.LinelightPuzzle = (function () {
     redX = 419;
     greenOpen = true;
     greenSpring = { pos: 1, vel: 0 };
-    pEdge = "eGoal";
-    pT = 1;
     solved = true;
     solveAnim = 1;
     pointerWaypoints = [];
-    pTrail = [
-      { x: NODES.goal.x - BASE_RIBBON, y: NODES.goal.y },
-      { x: NODES.goal.x, y: NODES.goal.y },
-    ];
-    setFeedback("✦ 已通关");
+    initTrailAt("eGoal", 1);
+    setFeedback("✦ 已通关 · 仍可自由探索光轨");
   }
 
   return {
-    init(onSolve, alreadyUnlocked) {
+    init(onSolve, onSecretSolve, alreadyUnlocked, alreadySecret) {
       onSolveCb = onSolve;
+      onSecretSolveCb = onSecretSolve;
+      if (alreadySecret) {
+        secretUnlocked = true;
+        secretGrowT = 1;
+        secretSolved = true;
+        secretSolveAnim = 1;
+      }
+
       canvas = document.getElementById("linelightCanvas");
       if (!canvas) return;
       ctx = canvas.getContext("2d");
@@ -962,18 +1479,17 @@ window.LinelightPuzzle = (function () {
       canvas.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      initTrailAtStart();
+      initTrailAt("eEntry", 0.42);
       if (alreadyUnlocked) forceSolveVisual();
 
       canvas.addEventListener("pointerdown", (e) => {
-        if (solved) return;
         isDragging = true;
         canvas.focus();
         const pt = canvasPoint(e);
         pointerWaypoints = computePointerWaypoints(pt.x, pt.y);
       });
       canvas.addEventListener("pointermove", (e) => {
-        if (!isDragging || solved) return;
+        if (!isDragging) return;
         const pt = canvasPoint(e);
         pointerWaypoints = computePointerWaypoints(pt.x, pt.y);
       });
@@ -998,23 +1514,44 @@ window.LinelightPuzzle = (function () {
         if (document.activeElement === canvas || visible) {
           if (e.key.startsWith("Arrow")) e.preventDefault();
           keys[d] = true;
+          if (e.key === "d" || e.key === "D") keys.rawD = true;
           lastKeyAxis = d === "up" || d === "down" ? "y" : "x";
         }
       });
       window.addEventListener("keyup", (e) => {
         const d = keyDir(e.key);
         if (d) keys[d] = false;
+        if (e.key === "d" || e.key === "D") keys.rawD = false;
       });
 
       document.querySelectorAll(".dpad-btn").forEach((btn) => {
         const d = btn.dataset.dir;
-        btn.addEventListener("pointerdown", (e) => { e.preventDefault(); keys[d] = true; lastKeyAxis = d === "up" || d === "down" ? "y" : "x"; });
-        btn.addEventListener("pointerup", () => { keys[d] = false; });
-        btn.addEventListener("pointerleave", () => { keys[d] = false; });
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          keys[d] = true;
+          if (d === "right") keys.rawD = true;
+          lastKeyAxis = d === "up" || d === "down" ? "y" : "x";
+        });
+        btn.addEventListener("pointerup", () => {
+          keys[d] = false;
+          if (d === "right") keys.rawD = false;
+        });
+        btn.addEventListener("pointerleave", () => {
+          keys[d] = false;
+          if (d === "right") keys.rawD = false;
+        });
       });
 
       document.getElementById("linelightHint")?.addEventListener("click", () => {
-        if (redX > NODES.lowGate.x && blueState === 0) {
+        if (inSecretRoom()) {
+          if (!sKeyUnlocked && !sHasKey) {
+            setFeedback("隐藏关提示：先踩品红开关放橙光进中段再关门过桥；踩蓝开关打开左上红巡逻回路拿到金色钥匙！");
+          } else if (!sGreenOpen) {
+            setFeedback("隐藏关提示：橙光只在你移动时跟着动！在蓝开关旁微调脚步，等橙光滑进左下绿夹槽瞬间回踩蓝开关困住它！");
+          } else {
+            setFeedback("隐藏关提示：绿门已开且钥匙在手，向左直通翡翠星！");
+          }
+        } else if (redX > NODES.lowGate.x && blueState === 0) {
           setFeedback("提示：红光已被关在绿色感应区里，直接穿过右方绿门即可通关。");
         } else if (blueState === 1) {
           setFeedback("提示：等红光滑进右侧绿色双线感应区，立刻向左回踩蓝色哑铃开关关门困住它。");
@@ -1024,15 +1561,36 @@ window.LinelightPuzzle = (function () {
         window.ChimeAudio.tap(5);
       });
 
-      document.getElementById("linelightReset")?.addEventListener("click", reset);
+      document.getElementById("linelightReset")?.addEventListener("click", () => reset(false));
 
       if (!rafId) rafId = requestAnimationFrame(loop);
     },
     forceSolveVisual,
     reset,
-    _getState: () => ({ pEdge, pT, blueState, redX, greenOpen, solved }),
-    _clickCanvas(nx, ny) {
-      pointerWaypoints = computePointerWaypoints(nx, ny);
+    _unlockSecret: unlockSecretBranch,
+    _enterSecret() {
+      unlockSecretBranch();
+      initTrailAt("seEntry", 0.9);
+      camX = -W;
+      targetCamX = -W;
     },
+    _solveSecret() {
+      unlockSecretBranch();
+      sOrangeX = -515;
+      sGreenOpen = true;
+      sGreenSpring = { pos: 1, vel: 0 };
+      sKeyUnlocked = true;
+      sKeyGateSpring = { pos: 1, vel: 0 };
+      sMagState = 0;
+      sBlueState = 0;
+      initTrailAt("seGoal", 0);
+      camX = -W;
+      targetCamX = -W;
+      if (!secretSolved) {
+        secretSolved = true;
+        if (onSecretSolveCb) onSecretSolveCb();
+      }
+    },
+    _getState: () => ({ pEdge, pT, blueState, redX, greenOpen, solved, secretUnlocked, secretSolved, sMagState, sBlueState, sHasKey, sKeyUnlocked, sOrangeX, sGreenOpen, camX }),
   };
 })();
