@@ -101,6 +101,7 @@ window.SizeablePuzzle = (function () {
   let snapGhostSnow = null;
   let dragShadowMesh = null;
   let turtleGroup = null;
+  let turtleHeadGroup = null;
   let altarBeacon = null;
   let altarLight = null;
   let keyLight = null;
@@ -154,46 +155,82 @@ window.SizeablePuzzle = (function () {
   }
 
   function buildTurtleMesh() {
+    // Dainty, cute low-poly Sizeable-style pastel tortoise (compact silhouette with clear headroom!)
     const g = new T.Group();
-    // Warm cream plastron rim so the domed green shell pops crisply inside the cavity
-    const rim = new T.Mesh(
-      new T.CylinderGeometry(0.28, 0.29, 0.08, 10),
-      flatMat(0xd8c896, { emissive: 0x3f361e, emissiveIntensity: 0.14 })
-    );
-    rim.position.y = 0.09;
+    const skinMat = flatMat(0x9be2a0);
+    const shellMainMat = flatMat(0x3ca36d);
+    const shellTopMat = flatMat(0x57bf82);
+    const rimMat = flatMat(0xf4e5bd);
+
+    // Cream-beige scalloped underside shell rim (plastron)
+    const rim = new T.Mesh(new T.CylinderGeometry(0.24, 0.25, 0.055, 8), rimMat);
+    rim.scale.set(0.95, 1, 1.15);
+    rim.position.y = 0.085;
+    rim.castShadow = true;
     g.add(rim);
 
-    // Tall, plump, vividly green domed turtle shell (clearly readable at a glance!)
-    const shell = new T.Mesh(
-      new T.DodecahedronGeometry(0.28, 0),
-      flatMat(0x40bd75, { emissive: 0x1e663e, emissiveIntensity: 0.32 })
-    );
-    shell.scale.set(1.06, 0.98, 1.18);
-    shell.position.y = 0.25;
-    shell.castShadow = true;
-    g.add(shell);
+    // Two-tier cute hexagonal faceted dome carapace (authentic Sizeable tortoise silhouette!)
+    const shellLower = new T.Mesh(new T.CylinderGeometry(0.18, 0.245, 0.11, 6), shellMainMat);
+    shellLower.scale.set(0.95, 1, 1.14);
+    shellLower.position.y = 0.165;
+    shellLower.castShadow = true;
+    g.add(shellLower);
 
-    const skinMat = flatMat(0x88e094, { emissive: 0x22542b, emissiveIntensity: 0.2 });
-    const head = new T.Mesh(new T.IcosahedronGeometry(0.145, 0), skinMat);
-    head.position.set(0, 0.23, 0.36);
-    g.add(head);
+    const shellCrown = new T.Mesh(new T.CylinderGeometry(0.09, 0.175, 0.075, 6), shellTopMat);
+    shellCrown.scale.set(0.95, 1, 1.12);
+    shellCrown.position.y = 0.255;
+    shellCrown.castShadow = true;
+    g.add(shellCrown);
 
-    const eyeMat = new T.MeshBasicMaterial({ color: 0x121a16 });
-    const eyeL = new T.Mesh(new T.SphereGeometry(0.032, 6, 6), eyeMat);
-    eyeL.position.set(0.068, 0.27, 0.46);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = -0.068;
-    g.add(eyeL, eyeR);
+    // Cute tiny head & gently upturned neck (sub-group for subtle idle head bob!)
+    turtleHeadGroup = new T.Group();
+    turtleHeadGroup.position.set(0, 0.11, 0.24);
 
-    for (const [fx, fz] of [[-0.22, 0.16], [0.22, 0.16], [-0.2, -0.17], [0.2, -0.17]]) {
-      const foot = new T.Mesh(new T.BoxGeometry(0.12, 0.09, 0.16), skinMat);
-      foot.position.set(fx, 0.055, fz);
-      g.add(foot);
+    const neck = new T.Mesh(new T.CylinderGeometry(0.048, 0.058, 0.11, 6), skinMat);
+    neck.rotation.x = 0.55;
+    neck.position.set(0, 0.03, 0.03);
+    turtleHeadGroup.add(neck);
+
+    const head = new T.Mesh(new T.SphereGeometry(0.092, 10, 8), skinMat);
+    head.scale.set(0.96, 0.9, 1.08);
+    head.position.set(0, 0.085, 0.095);
+    head.castShadow = true;
+    turtleHeadGroup.add(head);
+
+    // Glossy little black bead eyes + bright white catchlights + rosy pastel cheeks!
+    const eyeMat = new T.MeshBasicMaterial({ color: 0x161c1a });
+    const glintMat = new T.MeshBasicMaterial({ color: 0xffffff });
+    const blushMat = new T.MeshBasicMaterial({ color: 0xf59ca4 });
+    for (const side of [-1, 1]) {
+      const eye = new T.Mesh(new T.SphereGeometry(0.022, 8, 8), eyeMat);
+      eye.position.set(side * 0.058, 0.105, 0.165);
+      const glint = new T.Mesh(new T.SphereGeometry(0.008, 6, 6), glintMat);
+      glint.position.set(side * 0.062, 0.114, 0.183);
+      const blush = new T.Mesh(new T.SphereGeometry(0.016, 6, 6), blushMat);
+      blush.scale.set(1.2, 0.7, 0.6);
+      blush.position.set(side * 0.072, 0.076, 0.155);
+      turtleHeadGroup.add(eye, glint, blush);
     }
-    const hit = new T.Mesh(new T.SphereGeometry(0.55, 8, 8), new T.MeshBasicMaterial({ visible: false }));
-    hit.position.set(0, 0.24, 0.08);
+    g.add(turtleHeadGroup);
+
+    // Four cute stubby little rounded legs + tiny pointed tail
+    for (const [fx, fz] of [[-0.16, 0.14], [0.16, 0.14], [-0.15, -0.14], [0.15, -0.14]]) {
+      const leg = new T.Mesh(new T.CylinderGeometry(0.048, 0.052, 0.085, 7), skinMat);
+      leg.position.set(fx, 0.042, fz);
+      leg.castShadow = true;
+      g.add(leg);
+    }
+    const tail = new T.Mesh(new T.ConeGeometry(0.036, 0.09, 5), skinMat);
+    tail.rotation.x = -Math.PI * 0.42;
+    tail.position.set(0, 0.08, -0.28);
+    g.add(tail);
+
+    // Generous invisible click collider so tiny cute turtle is effortless to click!
+    const hit = new T.Mesh(new T.SphereGeometry(0.45, 8, 8), new T.MeshBasicMaterial({ visible: false }));
+    hit.position.set(0, 0.16, 0.05);
     g.add(hit);
-    g.scale.setScalar(1.22);
+
+    g.scale.setScalar(0.94);
     g.traverse((ch) => { ch.userData.pickType = "turtle"; });
     return g;
   }
@@ -260,12 +297,12 @@ window.SizeablePuzzle = (function () {
     scene.add(island);
 
     const underRock = new T.Mesh(new T.CylinderGeometry(3.95, 1.5, 2.35, 8), flatMat(0x7c726c));
-    underRock.position.set(0, -1.78, 0);
+    underRock.position.set(0, -2.16, 0);
     underRock.rotation.y = Math.PI / 8;
     island.add(underRock);
 
     const underTip = new T.Mesh(new T.ConeGeometry(1.4, 1.45, 6), flatMat(0x94877d));
-    underTip.position.set(0.2, -3.45, -0.2);
+    underTip.position.set(0.2, -3.82, -0.2);
     underTip.rotation.x = Math.PI;
     island.add(underTip);
 
@@ -357,13 +394,13 @@ window.SizeablePuzzle = (function () {
     island.add(cornerGroundBlock);
 
     // ---------- Inside-Island Recessed Spring Secret Cavity (100% flush with back wall, invisible from front POV!) ----------
-    const nookFloor = new T.Mesh(new T.BoxGeometry(1.22, 0.08, 0.95), flatMat(0x6e6052));
+    const nookFloor = new T.Mesh(new T.BoxGeometry(1.22, 0.08, 0.95), flatMat(0x7c6f60));
     nookFloor.position.set(0.55, -0.95, -2.375);
     island.add(nookFloor);
 
     turtleGroup = buildTurtleMesh();
-    turtleGroup.position.set(0.55, -0.9, -2.44);
-    turtleGroup.rotation.y = Math.PI;
+    turtleGroup.position.set(0.55, -0.91, -2.56);
+    turtleGroup.rotation.y = Math.PI - 0.16;
     island.add(turtleGroup);
 
     // Flush soil-colored shutter panel covering the cavity in Winter/Autumn; recedes smoothly inward in Spring!
@@ -1134,10 +1171,14 @@ window.SizeablePuzzle = (function () {
       }
     }
 
-    // 7. Hidden Turtle Spin-Vanish
+    // 7. Hidden Turtle Gentle Idle Head-Bob + Spin-Vanish
+    if (turtleHeadGroup && !turtleFound && isSpring()) {
+      turtleHeadGroup.rotation.x = Math.sin(time * 2.6) * 0.08;
+      turtleHeadGroup.rotation.y = Math.sin(time * 1.4) * 0.16;
+    }
     if (turtleGroup && turtleVanishT > 0 && turtleVanishT < 1) {
       turtleVanishT = Math.min(1, turtleVanishT + dt * 3.1);
-      const s = Math.max(0.001, 1.22 * (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
+      const s = Math.max(0.001, 0.94 * (1 - turtleVanishT) * (1 + Math.sin(turtleVanishT * Math.PI) * 0.45));
       turtleGroup.scale.setScalar(s);
       turtleGroup.rotation.y += dt * 10;
       if (turtleVanishT >= 1) turtleGroup.visible = false;
@@ -1290,8 +1331,8 @@ window.SizeablePuzzle = (function () {
       turtleFound = false;
       turtleVanishT = 0;
       turtleGroup.visible = true;
-      turtleGroup.scale.setScalar(1.22);
-      turtleGroup.rotation.set(0, Math.PI, 0);
+      turtleGroup.scale.setScalar(0.94);
+      turtleGroup.rotation.set(0, Math.PI - 0.16, 0);
     }
     for (const p of Object.values(pillarObjs)) {
       p.socketIdx = -1;
