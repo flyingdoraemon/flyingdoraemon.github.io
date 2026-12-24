@@ -1,0 +1,34 @@
+---
+import type { ProfileData } from "../data/profile";
+
+interface Props {
+  handle: string;
+  contact: ProfileData["contact"];
+}
+const { handle, contact } = Astro.props;
+---
+
+<footer class="site-footer" id="contact">
+  <div class="footer-row">
+    <div>
+      <h3 class="footer-title">{contact.title}</h3>
+      <p class="footer-desc">{contact.desc}</p>
+    </div>
+    <div class="footer-links">
+      <a class="btn btn-primary" href={contact.githubUrl} target="_blank" rel="noopener noreferrer">
+        GitHub @{handle} ↗
+      </a>
+      <button class="btn btn-ghost" id="openWechatQrBtn" type="button">
+        微信二维码
+      </button>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <span>© 2026 {handle}</span>
+    <div class="footer-bottom-actions">
+      <button class="text-btn" id="resetAllBtn" type="button">重置进度</button>
+      <a class="text-btn" href="#top">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>

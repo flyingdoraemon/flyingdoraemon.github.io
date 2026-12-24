@@ -1,9 +1,9 @@
 /**
- * 应用主控：
- *  - 三座主碑通关无弹窗 → 光点从谜题飞向右上角激活纪念碑谷机关！
- *  - 三座全通后，右上角纪念碑谷关卡全部机关解锁，可操控艾达完成真实埃舍尔不可能几何登顶！
- *  - 三个隐藏彩蛋（Akari 点坏灯泡→Shikaku 数方 / Sizeable 春季草皮小乌龟 / Linelight 长按 D 向左紫轨隐藏关）
- *    全部收集后，额外解锁右上角纪念碑谷隐藏章《图腾与乌鸦》！
+ * 应用主控（去 AI 卡片化 · 独立纸刊目录 × Apple 工艺编排）：
+ *  - 碑 I 解锁：3 列细线出版物目录（Puzzle Hunt 一行 3 个 + CTF 2 列）
+ *  - 碑 II 解锁：无外框分类左标 + 轻透液态玻璃游戏图标胶囊墙 + GitHub Discussions 推荐链接
+ *  - 碑 III 解锁：瑞士编年史横行时间轴 + 无框 GitHub 工程目录行（IBEET-LBA 随主题一致的 Steam 防剧透条）
+ *  - 光点飞跃激活右上角《纪念碑谷》主章与 3 彩蛋隐藏章《图腾与乌鸦》
  */
 (function () {
   const STORAGE_KEY = "flyingdoraemon_monument_unlocks_v5";
@@ -43,7 +43,7 @@
     } catch (_) {}
   }
 
-  // ---------- Luminous Light-Orb Flight Animation (No Popups on Monument Solve!) ----------
+  // ---------- Luminous Light-Orb Flight Animation ----------
   const activeOrbs = [];
   let orbRaf = null;
 
@@ -68,10 +68,8 @@
         const o = activeOrbs[i];
         if (!o.startTs) o.startTs = ts;
         const rawT = Math.min(1, (ts - o.startTs) / o.duration);
-        // Smooth cubic ease-in-out
         const t = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
 
-        // Re-sample live target rect in case user scrolled mid-flight
         const tRect = o.targetEl.getBoundingClientRect();
         const ex = tRect.left + tRect.width * 0.5;
         const ey = tRect.top + tRect.height * 0.5;
@@ -83,7 +81,6 @@
         o.trail.push({ x, y, life: 1 });
         if (o.trail.length > 26) o.trail.shift();
 
-        // Draw luminous comet tail
         for (let j = 0; j < o.trail.length; j++) {
           const pt = o.trail[j];
           pt.life -= 0.045;
@@ -95,7 +92,6 @@
           ctx.fill();
         }
 
-        // Draw glowing orb core
         ctx.globalAlpha = 1;
         const halo = ctx.createRadialGradient(x, y, 1, x, y, 26);
         halo.addColorStop(0, "#ffffff");
@@ -137,7 +133,6 @@
     const ex = tRect.left + tRect.width * 0.5;
     const ey = tRect.top + tRect.height * 0.5;
 
-    // Graceful Monument-Valley arc curving gently right & upward
     const cx = Math.min(window.innerWidth - 36, Math.max(sx, ex) + 60);
     const cy = Math.max(40, (sy + ey) * 0.45 - 80);
 
@@ -170,66 +165,25 @@
     ensureOrbLoop();
   }
 
-  // ---------- Render Profile Content ----------
-  function renderHeroAndFooter() {
-    const subEl = document.getElementById("heroSubtitle");
-    const footerEl = document.getElementById("footerCard");
-    if (subEl) subEl.textContent = data.heroSubtitle;
-    if (footerEl) {
-      footerEl.innerHTML = `
-        <div>
-          <h3 class="footer-title">${data.contact.title}</h3>
-          <p class="footer-desc">${data.contact.desc}</p>
-        </div>
-        <div class="footer-links">
-          <a class="btn btn-primary" href="${data.contact.githubUrl}" target="_blank" rel="noopener noreferrer">
-            GitHub @${data.handle} ↗
-          </a>
-          <button class="btn btn-ghost" id="openWechatQrBtn" type="button">
-            微信二维码
-          </button>
-        </div>
-      `;
-    }
-  }
+  // ---------- Editorial Non-AI Section Renderers ----------
+  function renderCatalogEntry(item) {
+    const links = item.extraLink
+      ? `<a class="ed-link" href="${item.url}" target="_blank" rel="noopener noreferrer">题库 / 官网 ↗</a>
+         <a class="ed-link ed-link-muted" href="${item.extraLink.url}" target="_blank" rel="noopener noreferrer">${item.extraLink.label} ↗</a>`
+      : `<a class="ed-link" href="${item.url}" target="_blank" rel="noopener noreferrer">查看存档 ↗</a>`;
 
-  function renderLinkableCard(item) {
-    const extra = item.extraLink
-      ? `<a class="card-sublink" href="${item.extraLink.url}" target="_blank" rel="noopener noreferrer">${item.extraLink.label} ↗</a>`
-      : "";
-    const spoilerHtml = item.spoiler
-      ? `<p class="card-spoiler-wrap"><span class="steam-spoiler" tabindex="0" role="button" title="悬停或点击查看隐藏吐槽">${item.spoiler}</span></p>`
-      : "";
-    if (item.extraLink || item.spoiler) {
-      return `
-        <article class="info-card">
-          <div class="card-head">
-            <span class="card-icon">${item.icon}</span>
-            <span class="card-tag">${item.tag}</span>
-          </div>
-          <h4>${item.title || item.name}</h4>
-          <p>${item.desc}</p>
-          ${spoilerHtml}
-          <div class="card-link-row">
-            ${item.url ? `<a class="card-link" href="${item.url}" target="_blank" rel="noopener noreferrer">${item.extraLink ? "题库 / 官网" : "查看"} ↗</a>` : ""}
-            ${extra}
-          </div>
-        </article>
-      `;
-    }
-    const inner = `
-      <div class="card-head">
-        <span class="card-icon">${item.icon}</span>
-        <span class="card-tag">${item.tag}</span>
-      </div>
-      <h4>${item.title || item.name}</h4>
-      <p>${item.desc}</p>
-      ${item.url ? `<span class="card-link">查看 ↗</span>` : ""}
+    return `
+      <article class="catalog-entry">
+        <div class="catalog-head">
+          <h4 class="catalog-title">
+            <a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.title}</a>
+          </h4>
+          <span class="catalog-year">${item.tag}</span>
+        </div>
+        <p class="catalog-desc">${item.desc}</p>
+        <div class="catalog-links">${links}</div>
+      </article>
     `;
-    if (item.url) {
-      return `<a class="info-card is-link" href="${item.url}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
-    }
-    return `<article class="info-card">${inner}</article>`;
   }
 
   function renderTurtlePanel() {
@@ -249,14 +203,17 @@
     if (!panel) return;
 
     if (id === "akari") {
+      // Monument I: Fine-rule 3-column Puzzle Hunt catalog + 2-column CTF catalog (Zero SaaS boxes!)
       panel.innerHTML = `
-        <div class="unlock-body">
+        <div class="editorial-sheet">
           ${data.competitions
             .map(
               (sec, idx) => `
-            <div class="sub-heading" style="${idx > 0 ? "margin-top: 1.2rem;" : ""}">${sec.group}</div>
-            <div class="cards-grid-2">
-              ${sec.items.map(renderLinkableCard).join("")}
+            <div class="ed-group ${idx > 0 ? "ed-group-spaced" : ""}">
+              <div class="ed-section-label">${sec.group}</div>
+              <div class="catalog-grid catalog-cols-${sec.columns || 3}">
+                ${sec.items.map(renderCatalogEntry).join("")}
+              </div>
             </div>`
             )
             .join("")}
@@ -264,17 +221,16 @@
         </div>
       `;
     } else if (id === "sizeable") {
+      // Monument II: Open borderless editorial category rows + Apple glass game pills
       const icons = window.GAME_ICONS || {};
       panel.innerHTML = `
-        <div class="unlock-body">
-          <div class="game-groups">
+        <div class="editorial-sheet">
+          <div class="game-rows">
             ${data.gameCategories
               .map(
                 (cat) => `
-              <div class="game-group">
-                <div class="game-group-head">
-                  <span>${cat.group}</span>
-                </div>
+              <div class="game-row">
+                <div class="game-row-label">${cat.group}</div>
                 <div class="game-pill-list">
                   ${cat.items
                     .map((g) => {
@@ -291,30 +247,61 @@
               )
               .join("")}
           </div>
-          ${data.unlockNotes?.sizeableDiscussionsUrl ? `<p class="unlock-footnote">如果有其他你很喜欢的游戏，欢迎来<a class="inline-accent-link" href="${data.unlockNotes.sizeableDiscussionsUrl}" target="_blank" rel="noopener noreferrer">这里 ↗</a>推荐！如果是多人游戏，也可以带我一起玩！</p>` : ""}
+          ${
+            data.unlockNotes?.sizeableDiscussionsUrl
+              ? `<p class="unlock-footnote">如果有其他你很喜欢的游戏，欢迎来<a class="inline-accent-link" href="${data.unlockNotes.sizeableDiscussionsUrl}" target="_blank" rel="noopener noreferrer">这里 ↗</a>推荐！如果是多人游戏，也可以带我一起玩！</p>`
+              : ""
+          }
         </div>
       `;
     } else if (id === "linelight") {
+      // Monument III: Swiss horizontal chronological ledger + Editorial GitHub project index rows
       panel.innerHTML = `
-        <div class="unlock-body">
-          <div class="sub-heading">个人经历</div>
-          <div class="timeline">
-            ${data.timeline
-              .map(
-                (t) => `
-              <div class="timeline-item">
-                <div class="timeline-period">${t.period}</div>
-                <div class="timeline-role">${t.role}</div>
-                ${t.note ? `<p class="timeline-note">${t.note}</p>` : ""}
-              </div>`
-              )
-              .join("")}
+        <div class="editorial-sheet">
+          <div class="ed-group">
+            <div class="ed-section-label">个人经历</div>
+            <div class="ledger-list">
+              ${data.timeline
+                .map(
+                  (t) => `
+                <div class="ledger-row">
+                  <div class="ledger-period">${t.period}</div>
+                  <div class="ledger-main">
+                    <div class="ledger-role">${t.role}</div>
+                    ${t.note ? `<p class="ledger-note">${t.note}</p>` : ""}
+                  </div>
+                </div>`
+                )
+                .join("")}
+            </div>
           </div>
 
-          <div class="sub-heading">GitHub 公开项目</div>
-          <div class="cards-grid-3">
-            ${data.projects.map(renderLinkableCard).join("")}
+          <div class="ed-group ed-group-spaced">
+            <div class="ed-section-label">GitHub 公开项目</div>
+            <div class="repo-index">
+              ${data.projects
+                .map(
+                  (p) => `
+                <article class="repo-row">
+                  <div class="repo-meta">
+                    <a class="repo-name" href="${p.url}" target="_blank" rel="noopener noreferrer">${p.name}</a>
+                    <span class="repo-lang">${p.tag}</span>
+                  </div>
+                  <div class="repo-body">
+                    <p class="repo-desc">${p.desc}</p>
+                    ${
+                      p.spoiler
+                        ? `<p class="card-spoiler-wrap"><span class="steam-spoiler" tabindex="0" role="button" title="悬停或点击查看隐藏吐槽">${p.spoiler}</span></p>`
+                        : ""
+                    }
+                  </div>
+                  <a class="repo-arrow" href="${p.url}" target="_blank" rel="noopener noreferrer" aria-label="前往 ${p.name}">↗</a>
+                </article>`
+                )
+                .join("")}
+            </div>
           </div>
+
           ${data.unlockNotes?.linelight ? `<p class="unlock-footnote">${data.unlockNotes.linelight}</p>` : ""}
         </div>
       `;
@@ -407,7 +394,6 @@
     }[id];
 
     if (!silent && !wasLit && orbMeta) {
-      // No popup! Launch a luminous light orb from the puzzle straight to the top-right MV sigil!
       syncUi(null);
       launchUnlockOrb(orbMeta.sel, orbMeta.color, id, () => {
         syncUi(orbMeta.pulse);
@@ -433,7 +419,6 @@
     }
   }
 
-  // ---------- Broken Bulb Compensation Modal (Akari -> Shikaku) ----------
   function initBrokenBulbModal() {
     const modal = document.getElementById("brokenBulbModal");
     const noticeView = document.getElementById("bulbNoticeView");
@@ -474,19 +459,18 @@
       if (shikakuView) shikakuView.hidden = true;
 
       if (unlocked.bulbShikaku) {
-        // Already solved Shikaku: playful self-healing response!
         if (titleEl) titleEl.textContent = "诶呀，又被你点坏了";
         if (descEl) descEl.textContent = "但是你已经把隐藏的题目做出来了，这个灯泡好像自己就可以复原了！";
         if (acceptBtn) acceptBtn.textContent = "再玩一次 Shikaku（数方）→";
         if (selfHealBtn) selfHealBtn.hidden = false;
-        // Bulb self-repairs quietly in the background too!
         setTimeout(() => {
           if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
         }, 1200);
       } else {
-        // First time before solving Shikaku: NO repair-only button!
         if (titleEl) titleEl.textContent = "诶呀，灯泡被你点坏了";
-        if (descEl) descEl.innerHTML = "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道来自 <strong>pzplus</strong> 的新类型纸笔谜题：<strong>Shikaku（数方）</strong>！";
+        if (descEl)
+          descEl.innerHTML =
+            "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道来自 <strong>pzplus</strong> 的新类型纸笔谜题：<strong>Shikaku（数方）</strong>！";
         if (acceptBtn) acceptBtn.textContent = "作为补偿，来做一道新谜题 →";
         if (selfHealBtn) selfHealBtn.hidden = true;
       }
@@ -528,7 +512,6 @@
   }
 
   function boot() {
-    renderHeroAndFooter();
     initTheme();
     initSound();
 
@@ -552,7 +535,6 @@
       unlocked.linelightSecret
     );
 
-    // Clicking the top-right Monument Valley Mechanism Sigil smoothly jumps up to the real MV game!
     document.getElementById("progressPill")?.addEventListener("click", () => {
       const stage = document.getElementById("heroSanctuary");
       if (stage) {
@@ -590,7 +572,6 @@
       setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
     });
 
-    // Reset helper: clears main progress; optionally also clears all 3 manually-unlocked Easter eggs
     function performClearRecords(alsoClearEggs = false) {
       unlocked = alsoClearEggs
         ? { akari: false, sizeable: false, linelight: false, bulbShikaku: false, turtle: false, linelightSecret: false }
@@ -611,7 +592,6 @@
       window.ChimeAudio.tap(2);
     }
 
-    // Clear Records Modal (when Easter eggs have been found, offers an explicit checkbox to also clear Easter eggs)
     const clearModal = document.getElementById("clearRecordsModal");
     const clearDesc = document.getElementById("clearRecordsDesc");
     const clearEggWrap = document.getElementById("clearEggOptionWrap");
@@ -641,8 +621,17 @@
 
     document.getElementById("resetAllBtn")?.addEventListener("click", handleClearRecordsClick);
     document.getElementById("closeClearModal")?.addEventListener("click", closeClearModal);
+    document.getElementById("cancelClearBtn")?.addEventListener("click", closeClearModal);
+    clearModal?.addEventListener("click", (e) => {
+      if (e.target === clearModal) closeClearModal();
+    });
+    document.getElementById("confirmClearBtn")?.addEventListener("click", () => {
+      const wipeEggs = Boolean(clearEggsCb && clearEggsCb.checked);
+      closeClearModal();
+      performClearRecords(wipeEggs);
+    });
 
-    // WeChat QR Popup Modal (opens cleanly in-page without leaving the site)
+    // WeChat QR Popup Modal
     const qrModal = document.getElementById("wechatQrModal");
     const qrImg = document.getElementById("wechatQrImg");
     const closeQrModal = () => {
@@ -660,22 +649,16 @@
       if (e.target === qrModal) closeQrModal();
     });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && qrModal && !qrModal.hidden) closeQrModal();
+      if (e.key === "Escape") {
+        if (qrModal && !qrModal.hidden) closeQrModal();
+        if (clearModal && !clearModal.hidden) closeClearModal();
+      }
     });
 
-    // Click-to-toggle Steam spoiler bars (works smoothly on both desktop hover & touchscreens)
+    // Steam spoiler click-to-toggle
     document.addEventListener("click", (e) => {
       const sp = e.target.closest?.(".steam-spoiler");
       if (sp) sp.classList.toggle("is-revealed");
-    });
-    document.getElementById("cancelClearBtn")?.addEventListener("click", closeClearModal);
-    clearModal?.addEventListener("click", (e) => {
-      if (e.target === clearModal) closeClearModal();
-    });
-    document.getElementById("confirmClearBtn")?.addEventListener("click", () => {
-      const wipeEggs = Boolean(clearEggsCb && clearEggsCb.checked);
-      closeClearModal();
-      performClearRecords(wipeEggs);
     });
 
     syncUi();

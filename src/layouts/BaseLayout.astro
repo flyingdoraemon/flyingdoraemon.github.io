@@ -1,0 +1,62 @@
+---
+import "../styles/global.css";
+import { PROFILE_DATA } from "../data/profile";
+
+interface Props {
+  title?: string;
+}
+
+const { title = "flyingdoraemon · 碑谷花园" } = Astro.props;
+const profileJson = JSON.stringify(PROFILE_DATA);
+---
+
+<!doctype html>
+<html lang="zh-CN" data-theme="dawn">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpolygon points='14,2 25,8.5 14,15 3,8.5' fill='%23fbf8f2' stroke='%2317191f' stroke-width='1.2'/%3E%3Cpolygon points='3,8.5 14,15 14,26 3,19.5' fill='%23d98e7e' stroke='%2317191f' stroke-width='1.2'/%3E%3Cpolygon points='25,8.5 14,15 14,26 25,19.5' fill='%2349818c' stroke='%2317191f' stroke-width='1.2'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Prevent theme flash before first paint -->
+    <script is:inline>
+      try {
+        const t = localStorage.getItem("flyingdoraemon_monument_theme_v1");
+        if (t === "dawn" || t === "dusk") document.documentElement.setAttribute("data-theme", t);
+      } catch (_) {}
+    </script>
+  </head>
+  <body>
+    <canvas id="ambientBgCanvas" class="ambient-bg-canvas" aria-hidden="true"></canvas>
+    <div class="paper-grain" aria-hidden="true"></div>
+    <canvas id="orbFlightCanvas" class="orb-flight-canvas" aria-hidden="true"></canvas>
+
+    <slot />
+
+    <!-- Hydrate single source of truth from src/data/profile.ts -->
+    <script is:inline define:vars={{ profileJson }}>
+      window.PROFILE_DATA = JSON.parse(profileJson);
+    </script>
+
+    <!-- Client puzzle engines & living ambient canvas -->
+    <script is:inline src="/js/ambient-bg.js"></script>
+    <script is:inline src="/js/vendor/three-lite.js"></script>
+    <script is:inline src="/js/game-icons.js"></script>
+    <script is:inline src="/js/audio.js"></script>
+    <script is:inline src="/js/hero-sanctuary.js"></script>
+    <script is:inline src="/js/puzzle-shikaku.js"></script>
+    <script is:inline src="/js/puzzle-akari.js"></script>
+    <script is:inline src="/js/puzzle-sizeable.js"></script>
+    <script is:inline src="/js/puzzle-linelight.js"></script>
+    <script is:inline src="/js/app.js"></script>
+  </body>
+</html>

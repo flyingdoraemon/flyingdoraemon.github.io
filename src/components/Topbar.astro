@@ -1,0 +1,73 @@
+---
+interface Props {
+  handle: string;
+}
+const { handle } = Astro.props;
+---
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top" aria-label="返回顶部">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+          <polygon points="14,2 25,8.5 14,15 3,8.5" fill="var(--mv-top)" stroke="var(--ink)" stroke-width="1.2" />
+          <polygon points="3,8.5 14,15 14,26 3,19.5" fill="var(--mv-rose)" stroke="var(--ink)" stroke-width="1.2" />
+          <polygon points="25,8.5 14,15 14,26 25,19.5" fill="var(--mv-teal)" stroke="var(--ink)" stroke-width="1.2" />
+          <circle cx="14" cy="8.5" r="2.2" fill="var(--accent-gold)" />
+        </svg>
+      </span>
+      <span class="brand-name">{handle}</span>
+    </a>
+
+    <nav class="topbar-nav" aria-label="页面导航">
+      <a href="#monument-1" class="nav-link"><span class="nav-dot" data-dot="akari"></span>碑 I · 兴趣</a>
+      <a href="#monument-2" class="nav-link"><span class="nav-dot" data-dot="sizeable"></span>碑 II · 解谜</a>
+      <a href="#monument-3" class="nav-link"><span class="nav-dot" data-dot="linelight"></span>碑 III · 经历</a>
+    </nav>
+
+    <div class="topbar-actions">
+      <button
+        class="progress-pill mv-sigil-btn"
+        id="progressPill"
+        type="button"
+        title="碑谷机关状态 · 点击前往右上角碑谷机关"
+      >
+        <span class="mv-mini-gears" aria-hidden="true">
+          <span class="mv-gear" data-gear="akari" title="机关 I · 旋转曲柄">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+              <line x1="8" y1="2.5" x2="8" y2="13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <line x1="2.5" y1="8" x2="13.5" y2="8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+              <circle cx="8" cy="2.5" r="1.5" fill="currentColor" />
+              <circle cx="8" cy="13.5" r="1.5" fill="currentColor" />
+              <circle cx="2.5" cy="8" r="1.5" fill="currentColor" />
+              <circle cx="13.5" cy="8" r="1.5" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="mv-gear" data-gear="sizeable" title="机关 II · 三点升降柱">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+              <rect x="4" y="2" width="8" height="12" rx="2.5" stroke="currentColor" stroke-width="1.35" />
+              <circle cx="8" cy="5" r="1.15" fill="currentColor" />
+              <circle cx="8" cy="8" r="1.15" fill="currentColor" />
+              <circle cx="8" cy="11" r="1.15" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="mv-gear" data-gear="linelight" title="机关 III · 埃舍尔塔桥">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+              <polygon points="8,1.8 14,8 8,14.2 2,8" stroke="currentColor" stroke-width="1.4" />
+              <circle cx="8" cy="8" r="1.8" fill="currentColor" />
+            </svg>
+          </span>
+        </span>
+        <span id="progressText">0 / 3</span>
+        <span class="mv-secret-pip" id="mvSecretPip" hidden title="隐藏彩蛋进度"></span>
+      </button>
+
+      <button class="icon-btn" id="soundToggle" type="button" aria-label="切换音效" title="开启/关闭音效">
+        <span id="soundIcon">🔇</span>
+      </button>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="切换明暗主题" title="切换浅色 / 深色主题">
+        <span id="themeIcon">☾</span>
+      </button>
+    </div>
+  </div>
+</header>

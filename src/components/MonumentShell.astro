@@ -1,0 +1,36 @@
+---
+interface Props {
+  id: string;
+  monumentKey: "akari" | "sizeable" | "linelight";
+  number: string;
+  compact?: boolean;
+}
+const { id, monumentKey, number, compact = false } = Astro.props;
+---
+
+<section class="monument-section" id={id} data-monument={monumentKey}>
+  <div class="section-header">
+    <div class="section-kicker">
+      <span class="kicker-num">MONUMENT {number}</span>
+      <span class="status-badge" id={`badge-${monumentKey}`}>未解锁</span>
+    </div>
+  </div>
+
+  <div class:list={["pavilion-card", { "pavilion-compact": compact }]} id={`pavilion-${monumentKey}`}>
+    <div class="puzzle-toolbar">
+      <div class="toolbar-left">
+        <slot name="toolbar-left" />
+      </div>
+      <div class="toolbar-right">
+        <button class="tool-btn" id={`${monumentKey}Hint`} type="button">提示</button>
+        <button class="tool-btn" id={`${monumentKey}Reset`} type="button">重置</button>
+        <button class="tool-btn tool-btn-subtle" id={`${monumentKey}Skip`} type="button">跳过 →</button>
+      </div>
+    </div>
+
+    <slot />
+  </div>
+
+  <slot name="after" />
+  <div class="unlock-panel" id={`unlock-${monumentKey}`} hidden></div>
+</section>
