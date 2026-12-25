@@ -338,8 +338,18 @@
     }
 
     const quickBtn = document.getElementById("quickUnlockBtn");
+    const whisperEl = document.getElementById("heroSecretWhisper");
     if (quickBtn) {
-      quickBtn.innerHTML = count === 3 ? "<span>✦ 已全部解锁</span>" : "<span>全部解锁</span>";
+      if (count < 3) {
+        quickBtn.innerHTML = "<span>全部解锁</span>";
+      } else if (secretCount < 3) {
+        quickBtn.innerHTML = "<span>看起来全部解锁了...吗？</span>";
+      } else {
+        quickBtn.innerHTML = "<span>✦ 真的全部解锁了</span>";
+      }
+    }
+    if (whisperEl && (count < 3 || secretCount === 3)) {
+      whisperEl.hidden = true;
     }
 
     for (const id of ["akari", "sizeable", "linelight"]) {
@@ -559,17 +569,51 @@
       unlockMonument("linelight");
     });
 
+    let lastSecretHintKey = "";
+    const SECRET_HINTS = [
+      { key: "bulbShikaku", text: "规则里的灯泡好像有点一闪一闪的……" },
+      { key: "turtle", text: "或许可以换个视角看问题？" },
+      { key: "linelightSecret", text: "真的只有一条路……吗？" },
+    ];
+
     document.getElementById("quickUnlockBtn")?.addEventListener("click", () => {
-      window.AkariPuzzle.forceSolveVisual();
-      window.SizeablePuzzle.forceSolveVisual();
-      window.LinelightPuzzle.forceSolveVisual();
-      unlocked = { ...unlocked, akari: true, sizeable: true, linelight: true };
-      saveUnlocks();
-      ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
-      syncUi();
-      launchUnlockOrb("#akariCanvas", "#f5c25b", "akari", () => syncUi("m1"));
-      setTimeout(() => launchUnlockOrb("#sizeableCanvas", "#ef9d8c", "sizeable", () => syncUi("m2")), 140);
-      setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
+      const mainDone = unlocked.akari && unlocked.sizeable && unlocked.linelight;
+      if (!mainDone) {
+        window.AkariPuzzle.forceSolveVisual();
+        window.SizeablePuzzle.forceSolveVisual();
+        window.LinelightPuzzle.forceSolveVisual();
+        unlocked = { ...unlocked, akari: true, sizeable: true, linelight: true };
+        saveUnlocks();
+        ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
+        syncUi();
+        launchUnlockOrb("#akariCanvas", "#f5c25b", "akari", () => syncUi("m1"));
+        setTimeout(() => launchUnlockOrb("#sizeableCanvas", "#ef9d8c", "sizeable", () => syncUi("m2")), 140);
+        setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
+        return;
+      }
+
+      const remaining = SECRET_HINTS.filter((h) => !unlocked[h.key]);
+      const whisperEl = document.getElementById("heroSecretWhisper");
+      if (remaining.length > 0 && whisperEl) {
+        const pool = remaining.length > 1 ? remaining.filter((h) => h.key !== lastSecretHintKey) : remaining;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        lastSecretHintKey = pick.key;
+        whisperEl.textContent = pick.text;
+        whisperEl.hidden = false;
+        whisperEl.classList.remove("is-pop");
+        void whisperEl.offsetWidth;
+        whisperEl.classList.add("is-pop");
+        window.ChimeAudio.tap(6);
+      } else {
+        // All 3 secrets also unlocked -> spotlight the Monument Valley secret chapter!
+        window.HeroSanctuary.setMode("secret");
+        const stage = document.getElementById("heroSanctuary");
+        if (stage) {
+          stage.classList.remove("mv-focus-ring");
+          void stage.offsetWidth;
+          stage.classList.add("mv-focus-ring");
+        }
+      }
     });
 
     function performClearRecords(alsoClearEggs = false) {

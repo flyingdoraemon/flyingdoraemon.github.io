@@ -370,6 +370,18 @@ main {
   align-items: center;
 }
 
+.hero-secret-whisper {
+  margin: 0.85rem 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+  font-style: italic;
+  letter-spacing: 0.01em;
+}
+
+.hero-secret-whisper.is-pop {
+  animation: revealUp 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
