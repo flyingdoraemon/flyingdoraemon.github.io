@@ -1,6 +1,39 @@
 /**
  * 34 款游戏的定制 20×20 矢量 SVG 图标（突出主角 / 核心视觉意象，在 18px 胶囊中清晰锐利）
  */
+window.GAME_ICON_IMAGES = {
+  mc: "/assets/icons/mc.png",
+  tr: "/assets/icons/tr.png",
+  dst: "/assets/icons/dst.png",
+  stardew: "/assets/icons/stardew.png",
+  rustylake: "/assets/icons/rustylake.png",
+  gorogoa: "/assets/icons/gorogoa.png",
+  mv: "/assets/icons/mv.png",
+  linelight: "/assets/icons/linelight.png",
+  sizeable: "/assets/icons/sizeable.png",
+  ibbobb: "/assets/icons/ibbobb.png",
+  insight: "/assets/icons/insight.png",
+  gris: "/assets/icons/gris.png",
+  campfire: "/assets/icons/campfire.png",
+  pikuniku: "/assets/icons/pikuniku.png",
+  portal: "/assets/icons/portal.png",
+  arcaea: "/assets/icons/arcaea.png",
+  deemo: "/assets/icons/deemo.png",
+  cytus: "/assets/icons/cytus.png",
+  phigros: "/assets/icons/phigros.png",
+  musedash: "/assets/icons/musedash.png",
+  pjsk: "/assets/icons/pjsk.png",
+  taiko: "/assets/icons/taiko.png",
+  dsp: "/assets/icons/dsp.png",
+  detroit: "/assets/icons/detroit.png",
+  forest: "/assets/icons/forest.png",
+  sotf: "/assets/icons/sotf.png",
+  gd: "/assets/icons/gd.png",
+  ori: "/assets/icons/ori.png",
+  palworld: "/assets/icons/palworld.png",
+  fallguys: "/assets/icons/fallguys.png",
+};
+
 window.GAME_ICONS = {
   // 像素 · 四幻神
   mc: `<svg viewBox="0 0 20 20" fill="none"><polygon points="10,2 18,6 10,10 2,6" fill="#63B85A"/><polygon points="2,6 10,10 10,18 2,14" fill="#8C6239"/><polygon points="18,6 10,10 10,18 18,14" fill="#6E4A29"/><polygon points="2,6 10,10 10,12.5 2,8.5" fill="#529E4A"/><polygon points="18,6 10,10 10,12.5 18,8.5" fill="#46873F"/></svg>`,

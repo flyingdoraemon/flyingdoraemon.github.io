@@ -66,6 +66,7 @@ window.SizeablePuzzle = (function () {
   let hatFlipEnd = new T.Vector3();
   let p2PopT = 0;
   let nestBuilt = false;
+  let p3Revealed = false;
   let birdFlyT = 0;
 
   let pillarsPlaced = { p1: false, p2: false, p3: false };
@@ -389,6 +390,20 @@ window.SizeablePuzzle = (function () {
     cornerTurf.position.y = 0.94;
     cornerTurf.castShadow = true;
     cornerTurf.receiveShadow = true;
+
+    // Carved Golden-Autumn Big-Sun Rune inlaid on the top & front face of the corner terrace (visual cue: Large Autumn Sun lowers this block!)
+    const sunRuneMat = flatMat(0xf09240, { emissive: 0xd96820, emissiveIntensity: 0.22 });
+    const topRuneDisc = new T.Mesh(new T.CylinderGeometry(0.26, 0.26, 0.04, 8), sunRuneMat);
+    topRuneDisc.position.set(0, 1.055, 0);
+    cornerGroundBlock.add(topRuneDisc);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      const ray = new T.Mesh(new T.BoxGeometry(0.08, 0.035, 0.16), sunRuneMat);
+      ray.position.set(Math.sin(a) * 0.36, 1.055, Math.cos(a) * 0.36);
+      ray.rotation.y = a;
+      cornerGroundBlock.add(ray);
+    }
+
     cornerGroundBlock.add(cornerSoil, cornerTurf);
     cornerGroundBlock.position.set(2.05, 0.0, 2.02);
     island.add(cornerGroundBlock);
@@ -1122,9 +1137,14 @@ window.SizeablePuzzle = (function () {
       birdFlyT = 0;
     }
 
+    // Once the Winter nest reveals Pillar #3, the bird never reappears in other seasons!
+    if (nestBuilt && isWinter() && sizes.tree === 2 && !p3Revealed) {
+      p3Revealed = true;
+    }
+
     nestGroup.visible = nestBuilt && sizes.tree === 2;
 
-    birdGroup.visible = isSpring();
+    birdGroup.visible = isSpring() && !p3Revealed && !pillarsPlaced.p3;
     if (birdGroup.visible) {
       if (birdFlyT > 0.001) {
         const ease = birdFlyT < 0.5
@@ -1316,6 +1336,7 @@ window.SizeablePuzzle = (function () {
     hatFlipT = 0;
     p2PopT = 0;
     nestBuilt = false;
+    p3Revealed = false;
     birdFlyT = 0;
     pillarsPlaced = { p1: false, p2: false, p3: false };
     socketOwner = [null, null, null];
@@ -1361,6 +1382,7 @@ window.SizeablePuzzle = (function () {
     hatFlipT = 1;
     p2PopT = 1;
     nestBuilt = true;
+    p3Revealed = true;
     birdFlyT = 1;
     pillarsPlaced = { p1: true, p2: true, p3: true };
     socketOwner = ["p1", "p2", "p3"];

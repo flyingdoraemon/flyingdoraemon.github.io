@@ -223,6 +223,7 @@
     } else if (id === "sizeable") {
       // Monument II: Open borderless editorial category rows + Apple glass game pills
       const icons = window.GAME_ICONS || {};
+      const imgIcons = window.GAME_ICON_IMAGES || {};
       panel.innerHTML = `
         <div class="editorial-sheet">
           <div class="game-rows">
@@ -234,12 +235,15 @@
                 <div class="game-pill-list">
                   ${cat.items
                     .map((g) => {
-                      const svg = icons[g.iconKey]
+                      const imgSrc = imgIcons[g.iconKey];
+                      const iconHtml = imgSrc
+                        ? `<span class="game-pill-icon" aria-hidden="true"><img class="game-pill-img" src="${imgSrc}" alt="" loading="lazy" /></span>`
+                        : icons[g.iconKey]
                         ? `<span class="game-pill-icon" aria-hidden="true">${icons[g.iconKey]}</span>`
                         : "";
                       return g.url
-                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${svg}<span>${g.name} ↗</span></a>`
-                        : `<span class="game-pill">${svg}<span>${g.name}</span></span>`;
+                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${iconHtml}<span>${g.name} ↗</span></a>`
+                        : `<span class="game-pill">${iconHtml}<span>${g.name}</span></span>`;
                     })
                     .join("")}
                 </div>
@@ -277,7 +281,7 @@
           </div>
 
           <div class="ed-group ed-group-spaced">
-            <div class="ed-section-label">GitHub 公开项目</div>
+            <div class="ed-section-label">GitHub 小项目</div>
             <div class="repo-index">
               ${data.projects
                 .map(
@@ -338,8 +342,18 @@
     }
 
     const quickBtn = document.getElementById("quickUnlockBtn");
+    const whisperEl = document.getElementById("heroSecretWhisper");
     if (quickBtn) {
-      quickBtn.innerHTML = count === 3 ? "<span>✦ 已全部解锁</span>" : "<span>全部解锁</span>";
+      if (count < 3) {
+        quickBtn.innerHTML = "<span>全部解锁</span>";
+      } else if (secretCount < 3) {
+        quickBtn.innerHTML = "<span>看起来全部解锁了</span>";
+      } else {
+        quickBtn.innerHTML = "<span>✦ 真的全部解锁了</span>";
+      }
+    }
+    if (whisperEl && (count < 3 || secretCount === 3)) {
+      whisperEl.hidden = true;
     }
 
     for (const id of ["akari", "sizeable", "linelight"]) {
@@ -367,6 +381,9 @@
 
     const akSec = document.getElementById("akariSecretBadge");
     if (akSec) akSec.hidden = !unlocked.bulbShikaku;
+
+    const llTribute = document.getElementById("linelightTribute");
+    if (llTribute) llTribute.hidden = !unlocked.linelight;
 
     const turtlePanel = document.getElementById("unlock-turtle");
     if (turtlePanel) {
@@ -429,16 +446,18 @@
     const acceptBtn = document.getElementById("acceptShikakuBtn");
     const selfHealBtn = document.getElementById("selfHealOkBtn");
 
-    const closeModal = () => {
+    const closeModal = (playHeal = false) => {
       if (modal) modal.hidden = true;
-      if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
+      if (unlocked.bulbShikaku) {
+        window.AkariPuzzle.repairSecretBulb(true, playHeal);
+      }
     };
 
     acceptBtn?.addEventListener("click", () => {
       if (noticeView) noticeView.hidden = true;
       if (shikakuView) shikakuView.hidden = false;
       window.ShikakuPuzzle.init(() => {
-        window.AkariPuzzle.repairSecretBulb(true);
+        window.AkariPuzzle.repairSecretBulb(true, true);
         unlockSecretEgg("bulbShikaku", "#shikakuCanvas");
       });
       window.ChimeAudio.tap(6);
@@ -446,11 +465,11 @@
 
     selfHealBtn?.addEventListener("click", () => {
       window.ChimeAudio.akariSmile();
-      closeModal();
+      closeModal(true);
     });
-    closeBtn?.addEventListener("click", closeModal);
+    closeBtn?.addEventListener("click", () => closeModal(unlocked.bulbShikaku));
     modal?.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal();
+      if (e.target === modal) closeModal(unlocked.bulbShikaku);
     });
 
     return function openBrokenBulbModal() {
@@ -463,14 +482,11 @@
         if (descEl) descEl.textContent = "但是你已经把隐藏的题目做出来了，这个灯泡好像自己就可以复原了！";
         if (acceptBtn) acceptBtn.textContent = "再玩一次 Shikaku（数方）→";
         if (selfHealBtn) selfHealBtn.hidden = false;
-        setTimeout(() => {
-          if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
-        }, 1200);
       } else {
         if (titleEl) titleEl.textContent = "诶呀，灯泡被你点坏了";
         if (descEl)
           descEl.innerHTML =
-            "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道来自 <strong>pzplus</strong> 的新类型纸笔谜题：<strong>Shikaku（数方）</strong>！";
+            "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道新类型的纸笔谜题：<strong>Shikaku（数方）</strong>！";
         if (acceptBtn) acceptBtn.textContent = "作为补偿，来做一道新谜题 →";
         if (selfHealBtn) selfHealBtn.hidden = true;
       }
@@ -517,7 +533,25 @@
 
     const openBrokenBulbModal = initBrokenBulbModal();
 
-    window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked);
+    // Secret Monument Valley Victory Modal ("恭喜你找到了所有的彩蛋！" + Coffee Invite!)
+    const secretWinModal = document.getElementById("mvSecretWinModal");
+    const closeSecretWinModal = () => {
+      if (secretWinModal) secretWinModal.hidden = true;
+    };
+    const openSecretWinModal = () => {
+      if (secretWinModal) secretWinModal.hidden = false;
+    };
+    document.getElementById("closeMvSecretWinModal")?.addEventListener("click", closeSecretWinModal);
+    document.getElementById("secretWinCloseBtn")?.addEventListener("click", closeSecretWinModal);
+    secretWinModal?.addEventListener("click", (e) => {
+      if (e.target === secretWinModal) closeSecretWinModal();
+    });
+
+    window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked, {
+      onSecretWin: () => {
+        setTimeout(openSecretWinModal, 520);
+      },
+    });
     window.AkariPuzzle.init(() => unlockMonument("akari"), unlocked.akari, {
       onBulbBreak: openBrokenBulbModal,
       alreadyBonusSolved: unlocked.bulbShikaku,
@@ -559,17 +593,51 @@
       unlockMonument("linelight");
     });
 
+    let lastSecretHintKey = "";
+    const SECRET_HINTS = [
+      { key: "bulbShikaku", text: "似乎有一个不对劲的地方？" },
+      { key: "turtle", text: "或许可以换个视角看问题？" },
+      { key: "linelightSecret", text: "回头是岸" },
+    ];
+
     document.getElementById("quickUnlockBtn")?.addEventListener("click", () => {
-      window.AkariPuzzle.forceSolveVisual();
-      window.SizeablePuzzle.forceSolveVisual();
-      window.LinelightPuzzle.forceSolveVisual();
-      unlocked = { ...unlocked, akari: true, sizeable: true, linelight: true };
-      saveUnlocks();
-      ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
-      syncUi();
-      launchUnlockOrb("#akariCanvas", "#f5c25b", "akari", () => syncUi("m1"));
-      setTimeout(() => launchUnlockOrb("#sizeableCanvas", "#ef9d8c", "sizeable", () => syncUi("m2")), 140);
-      setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
+      const mainDone = unlocked.akari && unlocked.sizeable && unlocked.linelight;
+      if (!mainDone) {
+        window.AkariPuzzle.forceSolveVisual();
+        window.SizeablePuzzle.forceSolveVisual();
+        window.LinelightPuzzle.forceSolveVisual();
+        unlocked = { ...unlocked, akari: true, sizeable: true, linelight: true };
+        saveUnlocks();
+        ["akari", "sizeable", "linelight"].forEach(renderUnlockedPanel);
+        syncUi();
+        launchUnlockOrb("#akariCanvas", "#f5c25b", "akari", () => syncUi("m1"));
+        setTimeout(() => launchUnlockOrb("#sizeableCanvas", "#ef9d8c", "sizeable", () => syncUi("m2")), 140);
+        setTimeout(() => launchUnlockOrb("#linelightCanvas", "#7cc8f7", "linelight", () => syncUi("m3")), 280);
+        return;
+      }
+
+      const remaining = SECRET_HINTS.filter((h) => !unlocked[h.key]);
+      const whisperEl = document.getElementById("heroSecretWhisper");
+      if (remaining.length > 0 && whisperEl) {
+        const pool = remaining.length > 1 ? remaining.filter((h) => h.key !== lastSecretHintKey) : remaining;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        lastSecretHintKey = pick.key;
+        whisperEl.textContent = pick.text;
+        whisperEl.hidden = false;
+        whisperEl.classList.remove("is-pop");
+        void whisperEl.offsetWidth;
+        whisperEl.classList.add("is-pop");
+        window.ChimeAudio.tap(6);
+      } else {
+        // All 3 secrets also unlocked -> spotlight the Monument Valley secret chapter!
+        window.HeroSanctuary.setMode("secret");
+        const stage = document.getElementById("heroSanctuary");
+        if (stage) {
+          stage.classList.remove("mv-focus-ring");
+          void stage.offsetWidth;
+          stage.classList.add("mv-focus-ring");
+        }
+      }
     });
 
     function performClearRecords(alsoClearEggs = false) {
@@ -637,12 +705,17 @@
     const closeQrModal = () => {
       if (qrModal) qrModal.hidden = true;
     };
-    document.getElementById("openWechatQrBtn")?.addEventListener("click", () => {
+    const openWechatQr = () => {
       if (qrImg && !qrImg.getAttribute("src")) {
         qrImg.setAttribute("src", data.contact.wechatQrUrl);
       }
       if (qrModal) qrModal.hidden = false;
       window.ChimeAudio.tap(5);
+    };
+    document.getElementById("openWechatQrBtn")?.addEventListener("click", openWechatQr);
+    document.getElementById("secretWinWechatBtn")?.addEventListener("click", () => {
+      closeSecretWinModal();
+      openWechatQr();
     });
     document.getElementById("closeWechatQrModal")?.addEventListener("click", closeQrModal);
     qrModal?.addEventListener("click", (e) => {
@@ -652,6 +725,7 @@
       if (e.key === "Escape") {
         if (qrModal && !qrModal.hidden) closeQrModal();
         if (clearModal && !clearModal.hidden) closeClearModal();
+        if (secretWinModal && !secretWinModal.hidden) closeSecretWinModal();
       }
     });
 

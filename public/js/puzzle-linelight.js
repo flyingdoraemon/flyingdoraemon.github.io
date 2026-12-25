@@ -352,9 +352,79 @@ window.LinelightPuzzle = (function () {
     }
   }
 
+  function trailArcLen(pts) {
+    let total = 0;
+    for (let i = pts.length - 1; i > 0; i--) {
+      total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    }
+    return total;
+  }
+
+  // Ensure Dash's white ribbon ALWAYS smoothly maintains / recovers its natural BASE_RIBBON width even after reversing or stopping!
+  function ensureRibbonLength(targetLen, dt = 0.016) {
+    if (pTrail.length < 2) {
+      initTrailAt(pEdge, pT);
+      return;
+    }
+    trimTrailTo(targetLen);
+    const curLen = trailArcLen(pTrail);
+    if (curLen >= targetLen - 0.8) return;
+
+    // Smoothly grow the tail back along the current edge direction so Dash NEVER stays squished!
+    const head = pTrail[pTrail.length - 1];
+    const prev = pTrail[pTrail.length - 2];
+    const e = EDGE_MAP[pEdge];
+    const A = NODES[e.a], B = NODES[e.b];
+    // Pick backward direction along current edge away from head
+    let bx = prev.x - head.x;
+    let by = prev.y - head.y;
+    const bl = Math.hypot(bx, by);
+    if (bl < 0.01) {
+      bx = -e.dx;
+      by = -e.dy;
+    } else {
+      bx /= bl;
+      by /= bl;
+    }
+    // Project backward onto current edge axis
+    const sign = bx * e.dx + by * e.dy >= 0 ? 1 : -1;
+    const growStep = Math.min(targetLen - curLen, 180 * dt);
+    const desiredLen = Math.min(targetLen, curLen + growStep);
+    const tailX = head.x + sign * e.dx * desiredLen;
+    const tailY = head.y + sign * e.dy * desiredLen;
+    // Clamp tail inside current edge segment bounds
+    const minX = Math.min(A.x, B.x), maxX = Math.max(A.x, B.x);
+    const minY = Math.min(A.y, B.y), maxY = Math.max(A.y, B.y);
+    const cx = Math.max(minX, Math.min(maxX, tailX));
+    const cy = Math.max(minY, Math.min(maxY, tailY));
+    pTrail = [{ x: cx, y: cy }, { x: head.x, y: head.y }];
+  }
+
   function pushTrailPoint(x, y) {
     const last = pTrail[pTrail.length - 1];
     if (!last || Math.hypot(x - last.x, y - last.y) > 0.35) {
+      // Detect clean 180° reversal along the same straight track so the ribbon slides smoothly instead of folding onto itself!
+      if (pTrail.length >= 2) {
+        const prev = pTrail[pTrail.length - 2];
+        const vOldX = last.x - prev.x, vOldY = last.y - prev.y;
+        const vNewX = x - last.x, vNewY = y - last.y;
+        const lOld = Math.hypot(vOldX, vOldY), lNew = Math.hypot(vNewX, vNewY);
+        if (lOld > 0.1 && lNew > 0.1 && (vOldX * vNewX + vOldY * vNewY) / (lOld * lNew) < -0.65) {
+          // Reverse ribbon cleanly: shift tail smoothly behind the new heading
+          const e = EDGE_MAP[pEdge];
+          const A = NODES[e.a], B = NODES[e.b];
+          const sign = (vNewX * e.dx + vNewY * e.dy) >= 0 ? -1 : 1;
+          const len = Math.max(BASE_RIBBON, trailArcLen(pTrail));
+          const minX = Math.min(A.x, B.x), maxX = Math.max(A.x, B.x);
+          const minY = Math.min(A.y, B.y), maxY = Math.max(A.y, B.y);
+          const tx = Math.max(minX, Math.min(maxX, x + sign * e.dx * len));
+          const ty = Math.max(minY, Math.min(maxY, y + sign * e.dy * len));
+          pTrail = [{ x: tx, y: ty }, { x, y }];
+          wakePts.push({ x, y, life: 1 });
+          if (wakePts.length > 50) wakePts.shift();
+          return;
+        }
+      }
       pTrail.push({ x, y });
       wakePts.push({ x, y, life: 1 });
       if (wakePts.length > 50) wakePts.shift();
@@ -591,12 +661,13 @@ window.LinelightPuzzle = (function () {
     return moved;
   }
 
-  // Exact topological crossing detector (zero hysteresis dead-zone: rapid wiggling across a switch NEVER jams!)
+  // Strict topological crossing detector with ±2.5px commit threshold:
+  // brushing the side of a switch and pulling back NEVER half-triggers or jams!
   function stepSwitchCrossing(hp, swNode, prevSide, onToggle) {
     if (Math.abs(hp.y - swNode.y) > 4 || Math.abs(hp.x - swNode.x) > 54) {
       return 0;
     }
-    const curSide = hp.x < swNode.x - 0.5 ? -1 : hp.x > swNode.x + 0.5 ? 1 : prevSide;
+    const curSide = hp.x < swNode.x - 2.5 ? -1 : hp.x > swNode.x + 2.5 ? 1 : prevSide;
     if (prevSide !== 0 && curSide !== 0 && curSide !== prevSide) {
       onToggle();
     }
@@ -748,6 +819,8 @@ window.LinelightPuzzle = (function () {
       } else {
         playerMovedDist = stepPointerWaypoints(dt);
       }
+      // Always smoothly recover natural ribbon width (BASE_RIBBON = 24px) when slowing, stopping, or after reversing!
+      ensureRibbonLength(currentRibbonLen(), dt);
 
       const hp = headPos();
 
@@ -1181,6 +1254,36 @@ window.LinelightPuzzle = (function () {
     drawPipLockGate(NODES.gateNode.x, NODES.gateNode.y, Math.max(0, Math.min(1, greenSpring.pos)), th);
     drawDiamondGoal(NODES.goal.x, NODES.goal.y, th.goldCore, th.goldCenter, th.goldGlow, pulse, solved);
 
+    // Subtle visual guidance toward rightmost golden diamond before solving (expanding beacon ripple + drifting › chevrons!)
+    if (!solved) {
+      const wave = (ts * 0.00055) % 1;
+      ctx.save();
+      ctx.strokeStyle = th.goldCore;
+      ctx.globalAlpha = (1 - wave) * 0.42;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(NODES.goal.x, NODES.goal.y, 10 + wave * 34, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Gentle flowing directional chevrons drifting right along the goal track
+      ctx.strokeStyle = th.goldCore;
+      ctx.lineWidth = 1.3;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (let i = 0; i < 3; i++) {
+        const phase = (ts * 0.0008 + i * 0.33) % 1;
+        const cx = NODES.gateNode.x + 26 + phase * (NODES.goal.x - NODES.gateNode.x - 48);
+        const alpha = Math.sin(phase * Math.PI) * 0.48;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.moveTo(cx - 3.5, 148 - 4);
+        ctx.lineTo(cx + 1, 148);
+        ctx.lineTo(cx - 3.5, 148 + 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     drawStarRibbon(
       [{ x: redX - RED_HALF, y: 248 }, { x: redX + RED_HALF, y: 248 }],
       th.redCore, th.redGlow, 3.8, "rgba(255, 68, 76, 0.16)", "rgba(255, 68, 76, 0)"
@@ -1447,7 +1550,7 @@ window.LinelightPuzzle = (function () {
     targetCamX = 0;
     initTrailAt("eEntry", 0.42);
     syncSecretBadge();
-    setFeedback("方向键 / WASD 或直接点击拖曳轨道");
+    setFeedback("引导白光抵达最右侧金色菱形（WASD / 方向键或点击拖曳）");
   }
 
   function forceSolveVisual() {
