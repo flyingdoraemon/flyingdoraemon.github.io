@@ -1,3 +1,23 @@
+<div class="modal-backdrop" id="mvSecretWinModal" hidden role="dialog" aria-modal="true" aria-labelledby="mvSecretWinTitle">
+  <div class="modal-card modal-card-sm">
+    <button class="modal-close" id="closeMvSecretWinModal" type="button" aria-label="关闭窗口">✕</button>
+    <div class="secret-win-emblem" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+        <circle cx="32" cy="32" r="26" fill="var(--accent-gold-soft)" />
+        <polygon points="32,10 51,21 51,43 32,54 13,43 13,21" stroke="var(--accent-gold)" stroke-width="1.8" fill="none" />
+        <polygon points="32,18 44,32 32,46 20,32" fill="var(--accent-gold)" opacity="0.88" />
+        <circle cx="32" cy="32" r="4.5" fill="#fff9e6" />
+      </svg>
+    </div>
+    <h3 class="modal-title" id="mvSecretWinTitle">恭喜你找到了所有的彩蛋！</h3>
+    <p class="modal-desc">如果你有空，并且喜欢这些游戏，可以一起交流，也可以分享你的故事，我会请你一杯咖啡！</p>
+    <div class="modal-actions modal-actions-row">
+      <button class="btn btn-primary" id="secretWinWechatBtn" type="button">微信二维码 ☕</button>
+      <button class="btn btn-ghost" id="secretWinCloseBtn" type="button">收下祝福</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="wechatQrModal" hidden role="dialog" aria-modal="true" aria-labelledby="wechatQrTitle">
   <div class="modal-card modal-card-qr">
     <button class="modal-close" id="closeWechatQrModal" type="button" aria-label="关闭窗口">✕</button>

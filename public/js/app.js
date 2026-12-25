@@ -343,7 +343,7 @@
       if (count < 3) {
         quickBtn.innerHTML = "<span>全部解锁</span>";
       } else if (secretCount < 3) {
-        quickBtn.innerHTML = "<span>看起来全部解锁了...吗？</span>";
+        quickBtn.innerHTML = "<span>看起来全部解锁了</span>";
       } else {
         quickBtn.innerHTML = "<span>✦ 真的全部解锁了</span>";
       }
@@ -527,7 +527,25 @@
 
     const openBrokenBulbModal = initBrokenBulbModal();
 
-    window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked);
+    // Secret Monument Valley Victory Modal ("恭喜你找到了所有的彩蛋！" + Coffee Invite!)
+    const secretWinModal = document.getElementById("mvSecretWinModal");
+    const closeSecretWinModal = () => {
+      if (secretWinModal) secretWinModal.hidden = true;
+    };
+    const openSecretWinModal = () => {
+      if (secretWinModal) secretWinModal.hidden = false;
+    };
+    document.getElementById("closeMvSecretWinModal")?.addEventListener("click", closeSecretWinModal);
+    document.getElementById("secretWinCloseBtn")?.addEventListener("click", closeSecretWinModal);
+    secretWinModal?.addEventListener("click", (e) => {
+      if (e.target === secretWinModal) closeSecretWinModal();
+    });
+
+    window.HeroSanctuary.init(document.getElementById("heroSanctuary"), unlocked, {
+      onSecretWin: () => {
+        setTimeout(openSecretWinModal, 520);
+      },
+    });
     window.AkariPuzzle.init(() => unlockMonument("akari"), unlocked.akari, {
       onBulbBreak: openBrokenBulbModal,
       alreadyBonusSolved: unlocked.bulbShikaku,
@@ -570,10 +588,11 @@
     });
 
     let lastSecretHintKey = "";
+    // Puzzle Hunt flavor-text style oblique hints (no literal spoilers!)
     const SECRET_HINTS = [
-      { key: "bulbShikaku", text: "规则里的灯泡好像有点一闪一闪的……" },
-      { key: "turtle", text: "或许可以换个视角看问题？" },
-      { key: "linelightSecret", text: "真的只有一条路……吗？" },
+      { key: "bulbShikaku", text: "「有人总爱在字里行间反复试探那点微光，直到灯丝再也撑不住。」" },
+      { key: "turtle", text: "「换个角度看世界，春风会替你推开背光处的那扇小门。」" },
+      { key: "linelightSecret", text: "「抵达终点并不意味着旅程结束；试着退回起点，向没有光的地方多坚持片刻。」" },
     ];
 
     document.getElementById("quickUnlockBtn")?.addEventListener("click", () => {
@@ -681,12 +700,17 @@
     const closeQrModal = () => {
       if (qrModal) qrModal.hidden = true;
     };
-    document.getElementById("openWechatQrBtn")?.addEventListener("click", () => {
+    const openWechatQr = () => {
       if (qrImg && !qrImg.getAttribute("src")) {
         qrImg.setAttribute("src", data.contact.wechatQrUrl);
       }
       if (qrModal) qrModal.hidden = false;
       window.ChimeAudio.tap(5);
+    };
+    document.getElementById("openWechatQrBtn")?.addEventListener("click", openWechatQr);
+    document.getElementById("secretWinWechatBtn")?.addEventListener("click", () => {
+      closeSecretWinModal();
+      openWechatQr();
     });
     document.getElementById("closeWechatQrModal")?.addEventListener("click", closeQrModal);
     qrModal?.addEventListener("click", (e) => {
@@ -696,6 +720,7 @@
       if (e.key === "Escape") {
         if (qrModal && !qrModal.hidden) closeQrModal();
         if (clearModal && !clearModal.hidden) closeClearModal();
+        if (secretWinModal && !secretWinModal.hidden) closeSecretWinModal();
       }
     });
 

@@ -1528,7 +1528,8 @@ main {
   color: var(--ink);
 }
 
-.broken-bulb-art {
+.broken-bulb-art,
+.secret-win-emblem {
   display: inline-flex;
   margin-bottom: 0.45rem;
 }
