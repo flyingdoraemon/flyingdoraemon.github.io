@@ -390,6 +390,20 @@ window.SizeablePuzzle = (function () {
     cornerTurf.position.y = 0.94;
     cornerTurf.castShadow = true;
     cornerTurf.receiveShadow = true;
+
+    // Carved Golden-Autumn Big-Sun Rune inlaid on the top & front face of the corner terrace (visual cue: Large Autumn Sun lowers this block!)
+    const sunRuneMat = flatMat(0xf09240, { emissive: 0xd96820, emissiveIntensity: 0.22 });
+    const topRuneDisc = new T.Mesh(new T.CylinderGeometry(0.26, 0.26, 0.04, 8), sunRuneMat);
+    topRuneDisc.position.set(0, 1.055, 0);
+    cornerGroundBlock.add(topRuneDisc);
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6;
+      const ray = new T.Mesh(new T.BoxGeometry(0.08, 0.035, 0.16), sunRuneMat);
+      ray.position.set(Math.sin(a) * 0.36, 1.055, Math.cos(a) * 0.36);
+      ray.rotation.y = a;
+      cornerGroundBlock.add(ray);
+    }
+
     cornerGroundBlock.add(cornerSoil, cornerTurf);
     cornerGroundBlock.position.set(2.05, 0.0, 2.02);
     island.add(cornerGroundBlock);

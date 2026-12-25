@@ -59,11 +59,22 @@ window.ShikakuPuzzle = (function () {
   let canvas = null;
   let ctx = null;
   let rects = []; // { r0, c0, r1, c1, colorIdx }
+  let undoStack = [];
   let dragging = null; // { startR, startC, curR, curC }
   let hintRect = null;
   let solved = false;
   let colorSeq = 0;
   let onSolveCb = null;
+
+  function pushUndo() {
+    undoStack.push(rects.map((r) => ({ ...r })));
+    if (undoStack.length > 60) undoStack.shift();
+  }
+
+  function syncUndoBtn() {
+    const btn = document.getElementById("shikakuUndo");
+    if (btn) btn.disabled = undoStack.length === 0;
+  }
 
   function isDusk() {
     return document.documentElement.getAttribute("data-theme") === "dusk";
@@ -109,12 +120,15 @@ window.ShikakuPuzzle = (function () {
 
   function updateStatus(customMsg = "") {
     const status = document.getElementById("shikakuStatus");
+    const moreLink = document.getElementById("shikakuAfterSolve");
     const okCount = rects.filter((r) => evaluateRect(r) === "ok").length;
     if (status) {
       if (customMsg) status.textContent = customMsg;
       else if (solved) status.textContent = "✦ 完美切分！灯泡已经悄悄修好了";
       else status.textContent = `已完成 ${okCount} / ${CLUES.length} 块 · 拖拽划出矩形，单击已有矩形移除`;
     }
+    if (moreLink) moreLink.hidden = !solved;
+    syncUndoBtn();
   }
 
   function render() {
@@ -276,6 +290,7 @@ window.ShikakuPuzzle = (function () {
         (ex) => rc.r0 >= ex.r0 && rc.r0 <= ex.r1 && rc.c0 >= ex.c0 && rc.c0 <= ex.c1
       );
       if (idx >= 0) {
+        pushUndo();
         rects.splice(idx, 1);
         solved = false;
         window.ChimeAudio.tap(2);
@@ -287,7 +302,8 @@ window.ShikakuPuzzle = (function () {
       return;
     }
 
-    // Remove any existing rectangles overlapped by this new drag
+    // Save snapshot for Undo, then remove any existing rectangles overlapped by this new drag
+    pushUndo();
     rects = rects.filter((ex) => !overlaps(ex, rc));
     rects.push({ ...rc, colorIdx: colorSeq++ });
 
@@ -322,8 +338,19 @@ window.ShikakuPuzzle = (function () {
     }
   }
 
+  function undo() {
+    if (!undoStack.length) return;
+    rects = undoStack.pop();
+    solved = checkSolved();
+    hintRect = null;
+    window.ChimeAudio.tap(2);
+    updateStatus();
+    render();
+  }
+
   function reset() {
     rects = [];
+    undoStack = [];
     dragging = null;
     hintRect = null;
     solved = false;
@@ -378,6 +405,7 @@ window.ShikakuPuzzle = (function () {
           render();
         });
 
+        document.getElementById("shikakuUndo")?.addEventListener("click", undo);
         document.getElementById("shikakuHint")?.addEventListener("click", giveHint);
         document.getElementById("shikakuReset")?.addEventListener("click", reset);
       }

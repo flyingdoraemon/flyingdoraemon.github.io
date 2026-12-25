@@ -70,7 +70,7 @@
       </div>
       <h3 class="modal-title" id="brokenBulbTitle">诶呀，灯泡被你点坏了</h3>
       <p class="modal-desc" id="brokenBulbDesc">
-        规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道来自 <strong>pzplus</strong> 的新类型纸笔谜题：<strong>Shikaku（数方）</strong>！
+        规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道新类型的纸笔谜题：<strong>Shikaku（数方）</strong>！
       </p>
       <div class="modal-actions">
         <button class="btn btn-primary" id="acceptShikakuBtn" type="button">作为补偿，来做一道新谜题 →</button>
@@ -81,22 +81,26 @@
     <div id="shikakuView" hidden>
       <div class="shikaku-head">
         <div>
-          <div class="kicker-num">BONUS · PZPLUS SHIKAKU（数方）</div>
+          <div class="kicker-num">BONUS · SHIKAKU（数方）</div>
           <h3 class="modal-title" style="margin:0.15rem 0 0;">矩形切分</h3>
         </div>
         <div class="toolbar-right">
+          <button class="tool-btn" id="shikakuUndo" type="button" disabled>撤回</button>
           <button class="tool-btn" id="shikakuHint" type="button">提示</button>
           <button class="tool-btn" id="shikakuReset" type="button">重置</button>
         </div>
       </div>
       <ol class="shikaku-rules">
-        <li>拖拽网格，将棋盘沿网格线切成若干互不重叠的<strong>矩形</strong>。</li>
-        <li>每个矩形内<strong>恰好含 1 个数字</strong>，且矩形格子数（面积）等于该数字。</li>
+        <li>沿网格线将棋盘划分为若干互不重叠的<strong>矩形</strong>，覆盖所有格子。</li>
+        <li>每个矩形内<strong>恰好包含 1 个数字</strong>，且矩形所含的格子数（面积）等于该数字。</li>
       </ol>
       <div class="shikaku-canvas-wrap">
         <canvas id="shikakuCanvas" width="296" height="296" aria-label="6乘6 Shikaku 数方纸笔谜题"></canvas>
       </div>
       <p class="shikaku-status" id="shikakuStatus">拖拽划出矩形，单击已有矩形移除</p>
+      <p class="shikaku-more-link" id="shikakuAfterSolve" hidden>
+        如果你喜欢，欢迎访问 <a class="inline-accent-link" href="https://pzplus.tck.mn/list.html" target="_blank" rel="noopener noreferrer">pzplus.tck.mn/list.html ↗</a> 查看更多类型的纸笔谜题！
+      </p>
     </div>
   </div>
 </div>

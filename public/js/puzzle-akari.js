@@ -799,11 +799,20 @@ window.AkariPuzzle = (function () {
 
       if (!rafId) rafId = requestAnimationFrame(render);
     },
-    repairSecretBulb(solvedBonus = null) {
+    repairSecretBulb(solvedBonus = null, animateHeal = false) {
       bulbBroken = false;
       bulbClicks = 0;
       if (typeof solvedBonus === "boolean") bulbFixedBonus = solvedBonus;
       syncSecretBulbEl();
+      if (animateHeal) {
+        const el = document.getElementById("akariSecretBulb");
+        if (el) {
+          el.classList.remove("is-healing");
+          void el.offsetWidth;
+          el.classList.add("is-healing");
+          setTimeout(() => el.classList.remove("is-healing"), 950);
+        }
+      }
     },
     forceSolveVisual,
     reset,

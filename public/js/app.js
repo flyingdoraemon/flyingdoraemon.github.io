@@ -223,6 +223,7 @@
     } else if (id === "sizeable") {
       // Monument II: Open borderless editorial category rows + Apple glass game pills
       const icons = window.GAME_ICONS || {};
+      const imgIcons = window.GAME_ICON_IMAGES || {};
       panel.innerHTML = `
         <div class="editorial-sheet">
           <div class="game-rows">
@@ -234,12 +235,15 @@
                 <div class="game-pill-list">
                   ${cat.items
                     .map((g) => {
-                      const svg = icons[g.iconKey]
+                      const imgSrc = imgIcons[g.iconKey];
+                      const iconHtml = imgSrc
+                        ? `<span class="game-pill-icon" aria-hidden="true"><img class="game-pill-img" src="${imgSrc}" alt="" loading="lazy" /></span>`
+                        : icons[g.iconKey]
                         ? `<span class="game-pill-icon" aria-hidden="true">${icons[g.iconKey]}</span>`
                         : "";
                       return g.url
-                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${svg}<span>${g.name} ↗</span></a>`
-                        : `<span class="game-pill">${svg}<span>${g.name}</span></span>`;
+                        ? `<a class="game-pill is-link" href="${g.url}" target="_blank" rel="noopener noreferrer">${iconHtml}<span>${g.name} ↗</span></a>`
+                        : `<span class="game-pill">${iconHtml}<span>${g.name}</span></span>`;
                     })
                     .join("")}
                 </div>
@@ -277,7 +281,7 @@
           </div>
 
           <div class="ed-group ed-group-spaced">
-            <div class="ed-section-label">GitHub 公开项目</div>
+            <div class="ed-section-label">GitHub 小项目</div>
             <div class="repo-index">
               ${data.projects
                 .map(
@@ -378,6 +382,9 @@
     const akSec = document.getElementById("akariSecretBadge");
     if (akSec) akSec.hidden = !unlocked.bulbShikaku;
 
+    const llTribute = document.getElementById("linelightTribute");
+    if (llTribute) llTribute.hidden = !unlocked.linelight;
+
     const turtlePanel = document.getElementById("unlock-turtle");
     if (turtlePanel) {
       if (unlocked.turtle) {
@@ -439,16 +446,18 @@
     const acceptBtn = document.getElementById("acceptShikakuBtn");
     const selfHealBtn = document.getElementById("selfHealOkBtn");
 
-    const closeModal = () => {
+    const closeModal = (playHeal = false) => {
       if (modal) modal.hidden = true;
-      if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
+      if (unlocked.bulbShikaku) {
+        window.AkariPuzzle.repairSecretBulb(true, playHeal);
+      }
     };
 
     acceptBtn?.addEventListener("click", () => {
       if (noticeView) noticeView.hidden = true;
       if (shikakuView) shikakuView.hidden = false;
       window.ShikakuPuzzle.init(() => {
-        window.AkariPuzzle.repairSecretBulb(true);
+        window.AkariPuzzle.repairSecretBulb(true, true);
         unlockSecretEgg("bulbShikaku", "#shikakuCanvas");
       });
       window.ChimeAudio.tap(6);
@@ -456,11 +465,11 @@
 
     selfHealBtn?.addEventListener("click", () => {
       window.ChimeAudio.akariSmile();
-      closeModal();
+      closeModal(true);
     });
-    closeBtn?.addEventListener("click", closeModal);
+    closeBtn?.addEventListener("click", () => closeModal(unlocked.bulbShikaku));
     modal?.addEventListener("click", (e) => {
-      if (e.target === modal) closeModal();
+      if (e.target === modal) closeModal(unlocked.bulbShikaku);
     });
 
     return function openBrokenBulbModal() {
@@ -473,14 +482,11 @@
         if (descEl) descEl.textContent = "但是你已经把隐藏的题目做出来了，这个灯泡好像自己就可以复原了！";
         if (acceptBtn) acceptBtn.textContent = "再玩一次 Shikaku（数方）→";
         if (selfHealBtn) selfHealBtn.hidden = false;
-        setTimeout(() => {
-          if (unlocked.bulbShikaku) window.AkariPuzzle.repairSecretBulb(true);
-        }, 1200);
       } else {
         if (titleEl) titleEl.textContent = "诶呀，灯泡被你点坏了";
         if (descEl)
           descEl.innerHTML =
-            "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道来自 <strong>pzplus</strong> 的新类型纸笔谜题：<strong>Shikaku（数方）</strong>！";
+            "规则里的这盏小灯经不起连点 5 下的热情……作为补偿，你可以做一道新类型的纸笔谜题：<strong>Shikaku（数方）</strong>！";
         if (acceptBtn) acceptBtn.textContent = "作为补偿，来做一道新谜题 →";
         if (selfHealBtn) selfHealBtn.hidden = true;
       }
@@ -589,9 +595,9 @@
 
     let lastSecretHintKey = "";
     const SECRET_HINTS = [
-      { key: "bulbShikaku", text: "规则里的灯泡好像有点一闪一闪的……" },
+      { key: "bulbShikaku", text: "似乎有一个不对劲的地方？" },
       { key: "turtle", text: "或许可以换个视角看问题？" },
-      { key: "linelightSecret", text: "真的只有一条路……吗？" },
+      { key: "linelightSecret", text: "回头是岸" },
     ];
 
     document.getElementById("quickUnlockBtn")?.addEventListener("click", () => {
