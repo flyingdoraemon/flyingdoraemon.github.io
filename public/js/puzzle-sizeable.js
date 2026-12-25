@@ -94,7 +94,11 @@ window.SizeablePuzzle = (function () {
   let treeCanopyMats = [];
   let birdGroup = null;
   let nestGroup = null;
-  let cornerGroundBlock = null;
+  let pondWaterMesh = null;
+  let pondWaterMat = null;
+  let pondLevel = 0.92;
+  let pondEvaporatedBurst = false;
+  let submergedGlint = null;
   let turfDoor = null;
   let snowmanHatOnHead = null;
   let droppedHat = null;
@@ -374,39 +378,50 @@ window.SizeablePuzzle = (function () {
       socketWorldPos.push(new T.Vector3(sx, 0.86, sz));
     }
 
-    // ---------- Front-Right Natural Seasonal Corner Terrace (lowers smoothly into island in Autumn -> Pillar #1!) ----------
-    const cornerAlcove = new T.Mesh(new T.BoxGeometry(1.22, 0.12, 1.22), flatMat(0xb8a790));
-    cornerAlcove.position.set(2.05, 0.04, 2.02);
-    island.add(cornerAlcove);
+    // ---------- Front-Right Seasonal Stone Pond Basin (Winter=Ice / Spring=Water / Large Sun=Evaporated Dry -> Pillar #1!) ----------
+    const pondPos = { x: 1.95, z: 1.92 };
+    const pondGroup = new T.Group();
+    pondGroup.position.set(pondPos.x, 0, pondPos.z);
 
-    cornerGroundBlock = new T.Group();
-    const cornerSoil = new T.Mesh(new T.BoxGeometry(1.36, 0.86, 1.36), flatMat(0x8e6b52));
-    cornerSoil.position.y = 0.43;
-    cornerSoil.castShadow = true;
-    cornerSoil.receiveShadow = true;
-    const cornerTurfMat = flatMat(0x82c47c);
-    seasonGroundMats.push(cornerTurfMat);
-    const cornerTurf = new T.Mesh(new T.BoxGeometry(1.4, 0.22, 1.4), cornerTurfMat);
-    cornerTurf.position.y = 0.94;
-    cornerTurf.castShadow = true;
-    cornerTurf.receiveShadow = true;
+    // Dry sandy stone pond floor
+    const pondBed = new T.Mesh(new T.CylinderGeometry(0.76, 0.82, 0.08, 10), flatMat(0xd6c6ac));
+    pondBed.position.y = 0.04;
+    pondBed.receiveShadow = true;
+    pondGroup.add(pondBed);
 
-    // Carved Golden-Autumn Big-Sun Rune inlaid on the top & front face of the corner terrace (visual cue: Large Autumn Sun lowers this block!)
-    const sunRuneMat = flatMat(0xf09240, { emissive: 0xd96820, emissiveIntensity: 0.22 });
-    const topRuneDisc = new T.Mesh(new T.CylinderGeometry(0.26, 0.26, 0.04, 8), sunRuneMat);
-    topRuneDisc.position.set(0, 1.055, 0);
-    cornerGroundBlock.add(topRuneDisc);
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI * 2 * i) / 6;
-      const ray = new T.Mesh(new T.BoxGeometry(0.08, 0.035, 0.16), sunRuneMat);
-      ray.position.set(Math.sin(a) * 0.36, 1.055, Math.cos(a) * 0.36);
-      ray.rotation.y = a;
-      cornerGroundBlock.add(ray);
+    // Low-poly natural stone rim built from 10 angled stones encircling the pond basin
+    const rimStoneMat = flatMat(0xbdb4a6);
+    for (let i = 0; i < 10; i++) {
+      const ang = (Math.PI * 2 * i) / 10;
+      const st = new T.Mesh(new T.BoxGeometry(0.56, 0.34, 0.22), rimStoneMat);
+      st.position.set(Math.sin(ang) * 0.78, 0.17, Math.cos(ang) * 0.78);
+      st.rotation.y = ang;
+      st.castShadow = true;
+      st.receiveShadow = true;
+      pondGroup.add(st);
     }
 
-    cornerGroundBlock.add(cornerSoil, cornerTurf);
-    cornerGroundBlock.position.set(2.05, 0.0, 2.02);
-    island.add(cornerGroundBlock);
+    // Dynamic Water / Frozen Ice Volume (Ice in Winter -> Clear Turquoise Water in Spring -> Evaporated Dry under Big Sun!)
+    pondWaterMat = new T.MeshStandardMaterial({
+      color: 0x42bcd4,
+      roughness: 0.16,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.78,
+      flatShading: true,
+    });
+    pondWaterMesh = new T.Mesh(new T.CylinderGeometry(0.72, 0.72, 0.26, 10), pondWaterMat);
+    pondWaterMesh.position.y = 0.17;
+    pondGroup.add(pondWaterMesh);
+
+    // Subtle golden glint visible beneath clear Spring water hinting that Pillar #1 lies at the bottom!
+    submergedGlint = new T.Mesh(
+      new T.OctahedronGeometry(0.11, 0),
+      new T.MeshBasicMaterial({ color: 0xffd778, transparent: true, opacity: 0.65 })
+    );
+    submergedGlint.position.set(0, 0.13, 0);
+    pondGroup.add(submergedGlint);
+    island.add(pondGroup);
 
     // ---------- Inside-Island Recessed Spring Secret Cavity (100% flush with back wall, invisible from front POV!) ----------
     const nookFloor = new T.Mesh(new T.BoxGeometry(1.22, 0.08, 0.95), flatMat(0x7c6f60));
@@ -619,7 +634,7 @@ window.SizeablePuzzle = (function () {
     scene.add(dragShadowMesh);
 
     // ---------- 3 Draggable & Snappable Collectible Monument Pillars ----------
-    createPillar("p1", new T.Vector3(2.05, 0.52, 2.02), 0xffb36b); // Autumn corner alcove
+    createPillar("p1", new T.Vector3(1.95, 0.44, 1.92), 0xffb36b); // Dry pond basin after Big Sun evaporates water
     createPillar("p2", new T.Vector3(BASE_SNOW_POS.x, 0.52, BASE_SNOW_POS.z), 0x8de9f5); // Under melted Top Hat
     createPillar("p3", new T.Vector3(2.15, 2.34, -1.1), 0xffe28f); // Winter bird nest
   }
@@ -823,7 +838,7 @@ window.SizeablePuzzle = (function () {
     if (pillarsPlaced[id]) return true;
     const p = pillarObjs[id];
     if (p && p.detached) return true;
-    if (id === "p1") return isAutumn() && cornerGroundBlock.position.y < -0.55;
+    if (id === "p1") return isAutumn() && pondLevel < 0.14;
     if (id === "p2") return hatMoved;
     if (id === "p3") return nestBuilt && isWinter() && sizes.tree === 2;
     return false;
@@ -1159,8 +1174,45 @@ window.SizeablePuzzle = (function () {
       }
     }
 
-    // 5. Natural Seasonal Corner Terrace (lowers in Autumn -> Pillar #1) + Flush Back Soil Shutter (recedes in Spring -> Turtle!)
-    cornerGroundBlock.position.y += ((isAutumn() ? -1.04 : 0.0) - cornerGroundBlock.position.y) * lerp;
+    // 5. Seasonal Pond Physics (Winter = Frozen Ice / Spring = Liquid Water / Large Sun = Evaporates Dry -> Pillar #1!)
+    const targetPondLevel = isWinter() ? 1.0 : isSpring() ? 0.9 : 0.0;
+    pondLevel += (targetPondLevel - pondLevel) * Math.min(1, dt * 3.8);
+    if (isAutumn() && pondLevel < 0.65 && !pondEvaporatedBurst) {
+      pondEvaporatedBurst = true;
+      // Rising white steam puffs as the blazing sun dries out the pond!
+      const steamGeo = new T.IcosahedronGeometry(0.14, 0);
+      for (let i = 0; i < 12; i++) {
+        const sm = new T.Mesh(steamGeo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 }));
+        sm.position.set(1.95 + (Math.random() - 0.5) * 0.9, 0.25 + Math.random() * 0.2, 1.92 + (Math.random() - 0.5) * 0.9);
+        scene.add(sm);
+        particles.push({
+          mesh: sm,
+          vel: new T.Vector3((Math.random() - 0.5) * 0.35, 1.05 + Math.random() * 0.55, (Math.random() - 0.5) * 0.35),
+          gravity: -0.4,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.3,
+        });
+      }
+    } else if (!isAutumn()) {
+      pondEvaporatedBurst = false;
+    }
+
+    pondWaterMesh.visible = pondLevel > 0.03;
+    pondWaterMesh.scale.y = Math.max(0.02, pondLevel);
+    pondWaterMesh.position.y = 0.06 + pondLevel * 0.13 + (isSpring() ? Math.sin(time * 2.8) * 0.008 : 0);
+    const targetPondCol = isWinter() ? new T.Color(0xd6eefc) : new T.Color(0x3cb8d0);
+    pondWaterMat.color.lerp(targetPondCol, lerp);
+    pondWaterMat.opacity += ((isWinter() ? 0.96 : 0.68) - pondWaterMat.opacity) * lerp;
+    pondWaterMat.roughness += ((isWinter() ? 0.32 : 0.12) - pondWaterMat.roughness) * lerp;
+
+    // Faint golden glint peeking under clear Spring water!
+    if (submergedGlint) {
+      submergedGlint.visible = isSpring() && !pillarsPlaced.p1 && !pillarObjs.p1.detached;
+      submergedGlint.rotation.y += dt * 1.6;
+      submergedGlint.material.opacity = 0.38 + 0.25 * Math.sin(time * 3.4);
+    }
+
+    // Flush Back Soil Shutter (recedes in Spring -> Cute Matte Turtle!)
     turfDoor.position.z += ((isSpring() ? -2.02 : -2.79) - turfDoor.position.z) * lerp;
     const doorScaleTarget = isSpring() ? 0.01 : 1.0;
     const ds = turfDoor.scale.z + (doorScaleTarget - turfDoor.scale.z) * lerp;
@@ -1297,7 +1349,7 @@ window.SizeablePuzzle = (function () {
     let msg = "";
     if (!pillarsPlaced.p1) {
       targetAzimuth = 0.66;
-      msg = "提示：把天上的「太阳」滚轮放大到 L 切到秋天🍁，前右角石块降下露出光柱 #1，左键拖进左上祭坛方框！";
+      msg = "提示：把天上的「太阳」滚轮放大到 L，炽热的大太阳会把前右角的水池晒干蒸发，露出池底的光柱 #1！";
     } else if (!snowmanBuilt) {
       targetAzimuth = 0.58;
       msg = "提示：太阳缩到 S 切冬天❄️：把双扣底座雪球放大到 L，再把树枝中雪球（M）与胡萝卜雪人头（S）依次左键拖放叠上去！";
@@ -1337,6 +1389,8 @@ window.SizeablePuzzle = (function () {
     p2PopT = 0;
     nestBuilt = false;
     p3Revealed = false;
+    pondLevel = 0.9;
+    pondEvaporatedBurst = false;
     birdFlyT = 0;
     pillarsPlaced = { p1: false, p2: false, p3: false };
     socketOwner = [null, null, null];
