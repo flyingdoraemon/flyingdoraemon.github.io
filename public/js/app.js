@@ -588,11 +588,10 @@
     });
 
     let lastSecretHintKey = "";
-    // Puzzle Hunt flavor-text style oblique hints (no literal spoilers!)
     const SECRET_HINTS = [
-      { key: "bulbShikaku", text: "「有人总爱在字里行间反复试探那点微光，直到灯丝再也撑不住。」" },
-      { key: "turtle", text: "「换个角度看世界，春风会替你推开背光处的那扇小门。」" },
-      { key: "linelightSecret", text: "「抵达终点并不意味着旅程结束；试着退回起点，向没有光的地方多坚持片刻。」" },
+      { key: "bulbShikaku", text: "规则里的灯泡好像有点一闪一闪的……" },
+      { key: "turtle", text: "或许可以换个视角看问题？" },
+      { key: "linelightSecret", text: "真的只有一条路……吗？" },
     ];
 
     document.getElementById("quickUnlockBtn")?.addEventListener("click", () => {
